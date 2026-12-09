@@ -583,3 +583,141 @@ Update button
     margin-top:10px;
     font-size:14px;
 }
+
+
+/* =========================================================
+   UI Polish & Responsive Fixes (unified with app.css)
+   ========================================================= */
+.app {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+header,
+header.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+}
+
+.topbar-left {
+  width: auto;
+  gap: 10px;
+}
+
+#logo {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Navbar unifiée sur 1 ligne */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 11px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.navIco {
+  font-size: 15px;
+  line-height: 1;
+}
+
+/* Grilles & tableaux sans débordement à 1280px */
+.grid {
+  grid-template-columns: minmax(250px, 290px) minmax(0, 1fr) minmax(320px, 380px);
+  gap: 12px;
+}
+
+.grid > *,
+.panel,
+.grid2 > * {
+  min-width: 0;
+}
+
+.list {
+  max-height: 440px;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.meta small {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+table,
+.table {
+  width: 100%;
+  min-width: 0;
+}
+
+thead th,
+tbody td,
+.table th,
+.table td {
+  padding: 8px 10px;
+  font-size: 0.9rem;
+}
+
+tbody td,
+.table td {
+  overflow-wrap: anywhere;
+}
+
+td.right,
+th.right {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.tablewrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.badge-exp {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(255, 92, 119, .18);
+  border: 1px solid rgba(255, 92, 119, .4);
+  color: #ffb7c3;
+  white-space: nowrap;
+}
+
+@media (max-width: 1120px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

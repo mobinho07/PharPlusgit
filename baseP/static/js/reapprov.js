@@ -10,6 +10,14 @@ function esc(s) {
     .replaceAll(">", "&gt;");
 }
 
+const URGENCE_LABELS = {
+  CRITIQUE: "Critique",
+  URGENT: "Urgent",
+  A_COMMANDER: "À commander",
+  A_SURVEILLER: "À surveiller",
+  OK: "OK",
+};
+
 function badgeClass(urgence) {
   if (urgence === "CRITIQUE") return "danger";
   if (urgence === "URGENT") return "warn";
@@ -45,7 +53,7 @@ async function loadSuggestions() {
 
     tbody.innerHTML = rows.map(r => `
       <tr>
-        <td>${esc(r.produit)}${Number(r.stock_expire || 0) > 0 ? ` <small class="muted">(${r.stock_expire} expiré(s))</small>` : ""}</td>
+        <td>${esc(r.produit)}${Number(r.stock_expire || 0) > 0 ? `<span class="badge-exp">${r.stock_expire} exp.</span>` : ""}</td>
         <td class="right">${r.stock_actuel}</td>
         <td class="right">${r.quantite_vendue_30j}</td>
         <td class="right">${r.conso_jour}</td>
@@ -53,7 +61,7 @@ async function loadSuggestions() {
         <td class="right">${r.quantite_recommandee}</td>
         <td class="right">${r.stock_minimum}</td>
         <td>
-          <span class="badge ${badgeClass(r.urgence)}">${r.urgence}</span>
+          <span class="badge ${badgeClass(r.urgence)}">${URGENCE_LABELS[r.urgence] || r.urgence}</span>
         </td>
       </tr>
     `).join("");

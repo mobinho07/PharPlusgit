@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="/static/css/app.css" />
     <title>PharmaPlus • Tableau de bord</title>
+    <script src="/static/js/auth_guard.js"></script>
     <!-- Chart.js local (vendor) -->
     <script src="/static/vendor/chartjs/chart.umd.min.js"></script>
     <script src="/static/vendor/chartjs-datalabels/chartjs-plugin-datalabels.min.js"></script>
@@ -18,78 +19,7 @@
   <body>
     <div class="app">
       <header>
-        <div id="logo">
-          <img src="/static/img/mobisoft1.png" alt="" />
-        </div>
-        <nav class="nav">
-          <a class="navLink expand-right" href="index.html" aria-label="Vente">
-            <span class="navIco" aria-hidden="true">🧾</span>
-            <span class="navText">Vente</span>
-          </a>
-
-          <a
-            class="navLink expand-both"
-            href="products_admin.html"
-            aria-label="Produits"
-          >
-            <span class="navIco" aria-hidden="true">💊</span>
-            <span class="navText">Produits</span>
-          </a>
-
-          <a
-            class="navLink expand-both"
-            href="dashboard.html"
-            aria-label="Dashboard"
-          >
-            <span class="navIco" aria-hidden="true">📊</span>
-            <span class="navText">Dashboard</span>
-          </a>
-
-          <a
-            class="navLink expand-both"
-            href="suppliers_admin.html"
-            aria-label="Fournisseurs"
-          >
-            <span class="navIco" aria-hidden="true">🚚</span>
-            <span class="navText">Fournisseurs</span>
-          </a>
-
-          <span class="navSep"></span>
-
-          <a
-            class="navLink expand-both"
-            href="settings.html"
-            aria-label="Paramètres"
-          >
-            <span class="navIco" aria-hidden="true">⚙️</span>
-            <span class="navText">Paramètres</span>
-          </a>
-
-          <a
-            class="navLink expand-left"
-            href="users_admin.html"
-            aria-label="Utilisateurs"
-          >
-            <span class="navIco" aria-hidden="true">👥</span>
-            <span class="navText">Utilisateurs</span>
-          </a>
-          <a
-            class="navLink expand-left"
-            href="reporting.html"
-            aria-label="Rapports"
-          >
-            <span class="navIco" aria-hidden="true">🧾</span>
-            <span class="navText">Rapports</span>
-          </a>
-          <a
-            class="navLink expand-both"
-            href="reapprov.html"
-            aria-label="Réapprovisionnement"
-          >
-            <span class="navIco" aria-hidden="true">📦</span>
-            <span class="navText">Réappro</span>
-          </a>
-        </nav>
+        {% include '_navbar.html' %}
 
         <div class="left">
           <div class="brand">
@@ -167,19 +97,19 @@
           <div class="kpiHint">Distinct fournisseurs approvisionnés</div>
         </div>
         <div class="kpiCard">
-          <div class="kpiLabel">Prevision demain</div>
+          <div class="kpiLabel">Prévision demain</div>
             <p class="kpiValue2" id="forecastTomorrow">Chargement...</p>
-          <div class="kpiHint">Prevision de ventes pour demain</div>
-        </div>
-        <div class="kpiCard"> 
-          <div class="kpiLabel">Prevision Semaine</div>
-            <p class="kpiValue2" id="forecastWeek">Chargement...</p>
-          <div class="kpiHint">Prevision de ventes pour la semaine prochaine</div>
+          <div class="kpiHint">Prévision de ventes pour demain</div>
         </div>
         <div class="kpiCard">
-          <div class="kpiLabel">Prevision Mois</div>
+          <div class="kpiLabel">Prévision Semaine</div>
+            <p class="kpiValue2" id="forecastWeek">Chargement...</p>
+          <div class="kpiHint">Prévision de ventes sur 7 jours</div>
+        </div>
+        <div class="kpiCard">
+          <div class="kpiLabel">Prévision Mois</div>
             <p class="kpiValue2" id="forecastMonth">Chargement...</p>
-          <div class="kpiHint">Prevision de ventes pour le mois prochain</div>
+          <div class="kpiHint">Prévision de ventes sur 30 jours</div>
         </div>
       </section>
 
@@ -204,10 +134,6 @@
           <div class="panelHead">
             <h3>CA - Tendances</h3>
             <div class="tag" id="tagCA">—</div>
-            <div class="cardInner" style="margin-top: 14px">
-              <div class="muted">Top fournisseurs (achat, 30j)</div>
-              <canvas id="chartFournisseurs" height="200"></canvas>
-            </div>
           </div>
 
           <div class="twoCols">
@@ -222,7 +148,7 @@
             </div>
           </div>
 
-          <div class="twoCols" style="margin-top: 14px">
+          <div class="twoCols">
             <div class="cardInner">
               <div class="muted">Top 5 produits (30j)</div>
               <canvas id="chartTop5" height="200"></canvas>
@@ -232,6 +158,11 @@
               <div class="muted">Répartition CA par catégorie (30j)</div>
               <canvas id="chartCat" height="200"></canvas>
             </div>
+          </div>
+
+          <div class="cardInner">
+            <div class="muted">Top fournisseurs (achats, 30j)</div>
+            <canvas id="chartFournisseurs" height="150"></canvas>
           </div>
         </section>
 
@@ -273,6 +204,5 @@
         <span class="muted">API: <code>/api/dashboard/query</code></span>
       </footer>
     </div>
-    <!-- script src="/static/js/auth_guard.js"></script -->
   </body>
 </html>

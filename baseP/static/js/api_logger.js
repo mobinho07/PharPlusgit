@@ -12,12 +12,13 @@
     return new Date().toISOString();
   }
 
-  function isLogCall(urlLike) {
+  function shouldSkipLogging(urlLike) {
     try {
       const href = new URL(urlLike, window.location.origin).href;
-      return href.includes("/api/logs");
+      return href.includes("/api/logs") || href.includes("/api/auth/");
     } catch {
-      return String(urlLike).includes("/api/logs");
+      const s = String(urlLike);
+      return s.includes("/api/logs") || s.includes("/api/auth/");
     }
   }
 
@@ -53,8 +54,8 @@
     const method = (init.method || "GET").toUpperCase();
     const urlStr = typeof input === "string" ? input : (input?.url || "");
 
-    // Ne jamais logger l'endpoint logs
-    if (isLogCall(urlStr)) {
+    // Ne jamais logger les endpoints logs ni auth (évite toute fuite de jeton/identifiants)
+    if (shouldSkipLogging(urlStr)) {
       return originalFetch(input, init);
     }
 

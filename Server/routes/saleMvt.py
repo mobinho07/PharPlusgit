@@ -1,6 +1,7 @@
 from datetime import date
 from flask import Blueprint, request, jsonify
 from database import get_db_cursor
+from security import current_user_id
 
 saleMvt_bp = Blueprint('saleMvt', __name__)
 
@@ -8,7 +9,8 @@ saleMvt_bp = Blueprint('saleMvt', __name__)
 def enregistrer_vente():
     data = request.get_json(silent=True) or {}
     lignes = data.get("lignes", [])
-    id_utilisateur = data.get("id_utilisateur")
+    # Toujours dériver l'utilisateur authentifié côté serveur (empêche l'usurpation)
+    id_utilisateur = current_user_id() or data.get("id_utilisateur")
 
     # ✅ Validation basique
     if not isinstance(lignes, list) or not lignes:
@@ -121,9 +123,9 @@ def enregistrer_vente():
 
 @saleMvt_bp.route("/annuler", methods=["POST"])
 def annuler_vente():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     id_vente = data.get("id_vente")
-    id_utilisateur = data.get("id_utilisateur")
+    id_utilisateur = current_user_id() or data.get("id_utilisateur")
     motif = data.get("motif", "Annulation manuelle de la vente")
 
     # 🔎 Validation d'entrée
@@ -225,7 +227,7 @@ def annuler_vente():
 def retour_produits():
     data = request.get_json(silent=True) or {}
     id_vente = data.get("id_vente")
-    id_utilisateur = data.get("id_utilisateur")
+    id_utilisateur = current_user_id() or data.get("id_utilisateur")
     produits_retour = data.get("produits", [])  # liste: [{id_lot, quantite}]
     motif = data.get("motif", "Retour client")
 

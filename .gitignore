@@ -1,0 +1,29 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Environnement & secrets
+.env
+Server/.env
+*.local.env
+
+# Logs & données générées
+logs/
+Server/logs/
+*.log
+
+# Archives & backups locaux
+*.zip
+*.tar.gz
+*.7z
+*.bak
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from werkzeug.security import generate_password_hash
 from database import get_db_cursor
+from security import current_user_id
 
 users_api_bp = Blueprint("users_api", __name__)
 
@@ -106,8 +107,11 @@ def update_user(user_id):
         params.append(norm_role)
 
     if actif in (0, 1, True, False, "0", "1"):
+        actif_val = int(str(actif) == "1" or actif is True)
+        if actif_val == 0 and current_user_id() == user_id:
+            return jsonify({"success": False, "error": "Impossible de désactiver votre propre compte."}), 400
         fields.append("actif=%s")
-        params.append(int(str(actif) == "1" or actif is True))
+        params.append(actif_val)
 
     if not fields:
         return jsonify({"success": False, "error": "Aucune modification"}), 400

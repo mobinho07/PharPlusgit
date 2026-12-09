@@ -113,16 +113,22 @@ PharPlusgit/
 
 ## 4. Modèle de rôles : État actuel et Architecture cible (inspirée de KelasiPlus)
 
-### 4.1 État actuel (`Admin` / `Vendeur`)
+### 4.1 État actuel (`Admin` / `Vendeur` — Sécurité P0 active)
 
-La table `utilisateurs` utilise actuellement `role ENUM('Admin', 'Vendeur')`. Les routes `/api/users/*` et l'interface `users_admin.html` sont alignées sur ces deux rôles :
+La table `utilisateurs` utilise `role ENUM('Admin', 'Vendeur')` et **tous les mots de passe sont hashés avec Werkzeug** (aucun fallback en clair).
 
-| Rôle | Périmètre fonctionnel |
+L'authentification et le RBAC sont centralisés dans `Server/security.py` (inspiré de `KelasiPlus/backend/security.py`) :
+- **Jetons signés** : `POST /api/auth/login` émet un jeton signé (`itsdangerous.URLSafeTimedSerializer`, TTL configurable via `PHARMAPLUS_TOKEN_TTL_SECONDS`, défaut 12h), révocable par `POST /api/auth/logout`.
+- **RBAC `deny-by-default`** : toute route `/api/*` non explicitement déclarée dans `_policy_rules()` est refusée (`403`). Seuls `/api/health`, `/api/auth/login` et `/api/auth/logout` sont publics.
+- **Vérification active en base** : chaque requête vérifie que l'utilisateur est toujours `actif = 1` et utilise son rôle en base.
+- **Anti-usurpation** : `id_utilisateur` sur les écritures (`saleMvt`, `lots`, `price2`) est dérivé côté serveur depuis le jeton authentifié (`current_user_id()`).
+- **Vérification admin POS** : le PIN en dur côté client a été remplacé par `POST /api/auth/verify-admin`.
+- **Protection frontend** : `auth_guard.js` injecte `Authorization: Bearer <token>`, vérifie `/api/auth/me`, redirige vers `/login.html` sur `401`, masque les menus Admin aux `Vendeur` et fournit `window.escHtml()` contre les XSS.
+
+| Rôle | Périmètre fonctionnel autorisé |
 |---|---|
-| `Admin` | Gestion complète de la pharmacie : produits, lots, prix, fournisseurs, utilisateurs, dashboard, reporting, réapprovisionnement, paramètres |
-| `Vendeur` | Opérations de caisse POS (ventes, consultation du catalogue disponible, mise en attente de paniers) |
-
-> **Note sécurité (prochaine phase)** : l'authentification actuelle (`/api/auth/login`) valide les identifiants en base mais n'émet pas encore de jeton signé / session imposée par middleware sur les routes API. Le durcissement sécurité (JWT/RBAC, `.env`, suppression du fallback en clair, protection XSS) constitue l'étape suivante.
+| `Admin` | Gestion complète de la pharmacie : produits, lots, prix, fournisseurs, utilisateurs, dashboard, reporting, réapprovisionnement, annulations/retours, paramètres (`PHARMAPLUS_ALLOW_GIT_UPDATE=0` par défaut) |
+| `Vendeur` | Caisse POS uniquement (`/index.html`, `/api/master/list`, `/api/saleMvt/vente`, `/api/lots/for-sale`, `/api/auth/me`, `/api/auth/verify-admin`) |
 
 ### 4.2 Architecture cible multi-pharmacie : `SuperAdmin` / `Admin` / `Vendeur` (inspirée de KelasiPlus)
 
@@ -305,7 +311,11 @@ Pour chaque produit actif :
 - **Performance & ML** : endpoint agrégé `GET /api/dashboard/summary` (1 requête au lieu de 19), modèle ML `Ridge` sur calendrier continu avec cache 5 min, rafraîchissement forecast frontend passé de 10s à 5 min.
 - **Serveur unifié & UI** : Flask sert directement `baseP/templates` et `baseP/static`, `API_BASE` dynamique dans tous les scripts JS, Chart.js chargé localement depuis `/static/vendor/`, correction du lien `reapprov.html`, ajout de `/api/products2/ping`, alignement des rôles `Admin`/`Vendeur`.
 
+### Correctifs Sécurité P0 & UI déjà livrés
+- **Configuration & Hygiène Git** : `.env` (gitignored) + `.env.example` + `.gitignore` complet ; retrait des logs, `.zip` et `.pyc` de l'index Git ; suppression du mot de passe MySQL en dur dans `Server/config.py` ; `FLASK_DEBUG=0` et `PHARMAPLUS_ALLOW_GIT_UPDATE=0` par défaut.
+- **Authentification & RBAC** : migration `003_hash_all_passwords.py` (zéro mot de passe en clair en base), suppression du fallback en clair dans `auth_api.py`, jetons signés + révocation (`logout`) + `GET /api/auth/me` + `POST /api/auth/verify-admin`, middleware `Server/security.py` `deny-by-default`, `id_utilisateur` dérivé serveur, blocage auto-désactivation Admin, assainissement des logs dans `logs_api.py` et `api_logger.js`.
+- **Frontend & UI** : navbar Jinja2 unifiée `_navbar.html`, `auth_guard.js` actif sur toutes les pages protégées, échappement XSS sur tous les `innerHTML`, correction des débordements à `1280×800`, migration `002_fix_utf8_encoding.py` (49 lignes mojibake nettoyées).
+
 ### Prochaines étapes planifiées
-1. **Phase Sécurité (P0)** : externalisation `.env` + `.gitignore` + suppression des archives `.zip`/logs dans Git, authentification JWT/sessions + `/api/auth/me` + `auth_guard.js` actif + RBAC backend par défaut, hachage obligatoire (retrait du fallback en clair), échappement XSS systématique, suppression du PIN en dur côté client, sécurisation de `/api/system/update`.
-2. **Phase Multi-Pharmacie (inspirée de KelasiPlus)** : base Master (`pharmaplus_master`) + `Database Router`, rôle `SuperAdmin` gérant plusieurs pharmacies et leurs `Admin`, cycle de vie & provisioning automatique des bases pharmacies, changement obligatoire de mot de passe initial.
-3. **Phase Industrialisation** : suppression des routes legacy dupliquées, template Jinja2 `base.html` commun pour la navbar, suite de tests `pytest` + tests E2E, serveur WSGI (`waitress`/`gunicorn`) et conteneurisation Docker.
+1. **Phase Multi-Pharmacie (inspirée de KelasiPlus)** : base Master (`pharmaplus_master`) + `Database Router`, rôle `SuperAdmin` gérant plusieurs pharmacies et leurs `Admin`, cycle de vie & provisioning automatique des bases pharmacies, changement obligatoire de mot de passe initial.
+2. **Phase Industrialisation** : suppression des routes legacy dupliquées, suite de tests `pytest` + tests E2E, serveur WSGI (`waitress`/`gunicorn`) et conteneurisation Docker.

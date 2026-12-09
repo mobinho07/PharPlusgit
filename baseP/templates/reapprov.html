@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="/static/css/app.css" />
   <title>PharmaPlus • Réapprovisionnement</title>
-
+  <script src="/static/js/auth_guard.js"></script>
   <script src="/static/js/reapprov.js" defer></script>
   <script src="/static/js/nav.js" defer></script>
 </head>
@@ -13,54 +13,8 @@
 <body>
   <div class="app">
     <header>
-      <div id="logo">
-        <img src="/static/img/mobisoft1.png" alt="">
-      </div>
-
-      <nav class="nav">
-        <a class="navLink expand-right" href="index.html" aria-label="Vente">
-          <span class="navIco">🧾</span>
-          <span class="navText">Vente</span>
-        </a>
-
-        <a class="navLink expand-both" href="products_admin.html" aria-label="Produits">
-          <span class="navIco">💊</span>
-          <span class="navText">Produits</span>
-        </a>
-
-        <a class="navLink expand-both" href="dashboard.html" aria-label="Dashboard">
-          <span class="navIco">📊</span>
-          <span class="navText">Dashboard</span>
-        </a>
-
-        <a class="navLink expand-both" href="reporting.html" aria-label="Reporting">
-          <span class="navIco">📈</span>
-          <span class="navText">Reporting</span>
-        </a>
-
-        <a class="navLink expand-both" href="reapprov.html" aria-label="Réapprovisionnement">
-          <span class="navIco">📦</span>
-          <span class="navText">Réappro</span>
-        </a>
-
-        <a class="navLink expand-both" href="suppliers_admin.html" aria-label="Fournisseurs">
-          <span class="navIco">🚚</span>
-          <span class="navText">Fournisseurs</span>
-        </a>
-
-        <span class="navSep"></span>
-
-        <a class="navLink expand-both" href="settings.html" aria-label="Paramètres">
-          <span class="navIco">⚙️</span>
-          <span class="navText">Paramètres</span>
-        </a>
-
-        <a class="navLink expand-left" href="users_admin.html" aria-label="Utilisateurs">
-          <span class="navIco">👥</span>
-          <span class="navText">Utilisateurs</span>
-        </a>
-      </nav>
-
+      {% include '_navbar.html' %}
+      <div class="left"></div>
       <div class="actions"></div>
     </header>
 

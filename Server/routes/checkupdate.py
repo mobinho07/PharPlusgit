@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify
+from config import Config
 import subprocess
 import os
 import sys
@@ -39,6 +40,12 @@ def system_version():
 
 @system_bp.route("/update", methods=["POST"])
 def system_update():
+    if not Config.ALLOW_GIT_UPDATE:
+        return jsonify({
+            "success": False,
+            "error": "Mise à jour Git à distance désactivée par sécurité (activer PHARMAPLUS_ALLOW_GIT_UPDATE=1 dans .env si souhaité)."
+        }), 403
+
     try:
         branch_res = subprocess.run(
             ["git", "rev-parse", "--abbrev-ref", "HEAD"],

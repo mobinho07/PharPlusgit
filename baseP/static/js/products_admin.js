@@ -5,6 +5,7 @@ const getCurrentUserId = () => Number(localStorage.getItem("user_id") || "1");
 
 // ====== HELPERS ======
 const $ = (id) => document.getElementById(id);
+const esc = (s) => (window.escHtml ? window.escHtml(s) : String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;"));
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 const fmtDate = (iso) => {
   if(!iso) return "—";
@@ -118,11 +119,11 @@ function renderProductList(){
   list.innerHTML = products.map(p => {
     const isSel = p.id_produit === selectedProductId;
     const badge = (p.actif ? "Actif" : "Inactif");
-    const small = `Code: ${p.code_barre || "—"} • Cat: ${p.category || "—"} • ${badge}`;
+    const small = `Code: ${esc(p.code_barre || "—")} • Cat: ${esc(p.category || "—")} • ${badge}`;
     return `
-      <div class="li ${isSel ? "selected" : ""}" data-id="${p.id_produit}">
+      <div class="li ${isSel ? "selected" : ""}" data-id="${Number(p.id_produit)}">
         <div class="meta">
-          <b>${p.nom}</b>
+          <b>${esc(p.nom)}</b>
           <small>${small}</small>
         </div>
         <div class="btns">
@@ -153,12 +154,15 @@ function renderLots(){
   const totalStock = lots.reduce((s, l) => s + Number(l.quantite || 0), 0);
   $("stockTag").textContent = `Stock: ${totalStock}`;
 
+  const todayIso = new Date().toISOString().slice(0, 10);
   for(const l of lots){
+    const expIso = l.date_expiration ? fmtDate(l.date_expiration) : null;
+    const isExp = Boolean(expIso && expIso <= todayIso && Number(l.quantite || 0) > 0);
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>#${l.id_lot}</td>
       <td class="right">${l.quantite ?? 0}</td>
-      <td>${l.date_expiration ? fmtDate(l.date_expiration) : "—"}</td>
+      <td>${expIso || "—"}${isExp ? ` <span class="badge-exp">Expiré</span>` : ""}</td>
       <td class="right">${money(l.prix_achat)}</td>
       <td class="right">
         <button class="tinybtn" data-act="edit" data-id="${l.id_lot}">Modifier</button>
@@ -184,15 +188,15 @@ function renderMovements(items){
   }
 
   list.innerHTML = items.map(m => {
-    const small = `${m.type_mouvement || "—"} • Qté: ${m.quantite ?? 0} • ${m.date_mouvement || "—"}`;
+    const small = `${esc(m.type_mouvement || "—")} • Qté: ${esc(m.quantite ?? 0)} • ${esc(m.date_mouvement || "—")}`;
     return `
       <div class="li">
         <div class="meta">
-          <b>${m.nom || selectedProduct?.nom || "Produit"}</b>
+          <b>${esc(m.nom || selectedProduct?.nom || "Produit")}</b>
           <small>${small}</small>
         </div>
         <div class="btns">
-          <span class="tag">Lot: ${m.id_lot ?? "—"}</span>
+          <span class="tag">Lot: ${esc(m.id_lot ?? "—")}</span>
         </div>
       </div>
     `;
@@ -207,7 +211,7 @@ function renderPriceHistory(items){
   }
 
   list.innerHTML = items.map(x => {
-    const small = `${x.date_modif || "—"} • ${x.motif || "—"} • par: ${x.modifie_par || "—"}`;
+    const small = `${esc(x.date_modif || "—")} • ${esc(x.motif || "—")} • par: ${esc(x.modifie_par || "—")}`;
     return `
       <div class="li">
         <div class="meta">
@@ -239,7 +243,7 @@ async function loadProducts(){
   const cats = Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort();
   const sel = $("filterCategory");
   const cur = sel.value;
-  sel.innerHTML = `<option value="">Toutes catégories</option>` + cats.map(c => `<option value="${c}">${c}</option>`).join("");
+  sel.innerHTML = `<option value="">Toutes catégories</option>` + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
   sel.value = cur || "";
 }
 

@@ -40,8 +40,9 @@ $("btnLogin").addEventListener("click", async () => {
 
 
 
-    // Redirection
-    window.location.href = "dashboard.html";
+    // Redirection selon le rôle
+    const role = (resp.user?.role || "").trim();
+    window.location.href = (role === "Admin" || role === "SuperAdmin") ? "/dashboard.html" : "/index.html";
   } catch (e) {
 
     let message = "";

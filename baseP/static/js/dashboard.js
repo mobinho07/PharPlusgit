@@ -11,9 +11,10 @@ const API = {
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
+const esc = (s) => (window.escHtml ? window.escHtml(s) : String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;"));
 
 function money(n) {
-    return `$${Number(n || 0).toFixed(2)}`;
+    return `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 async function postQuery(name) { 
@@ -81,112 +82,152 @@ function pick(row, keys, fallback = null) {
     return fallback;
 }
 
+function toggleChartEmpty(canvasId, isEmpty) {
+    const canvas = $(canvasId);
+    if (!canvas) return;
+    let emptyEl = canvas.parentElement.querySelector(`.chartEmpty[data-for="${canvasId}"]`);
+    if (isEmpty) {
+        canvas.style.display = "none";
+        if (!emptyEl) {
+            emptyEl = document.createElement("div");
+            emptyEl.className = "chartEmpty";
+            emptyEl.setAttribute("data-for", canvasId);
+            emptyEl.textContent = "Aucune donnée sur la période";
+            canvas.insertAdjacentElement("afterend", emptyEl);
+        }
+    } else {
+        canvas.style.display = "";
+        if (emptyEl) emptyEl.remove();
+    }
+}
+
 function buildCharts(data) {
     // 1) ventes 30j (bar)
     destroyIf(chartVentes30j);
+    chartVentes30j = null;
 
     const ventesLabels = (data.ventes30j || []).map(x => toLabel(pick(x, ["jour", "date", "day"])).slice(0, 10));
     const ventesValues = (data.ventes30j || []).map(x => toNum(pick(x, ["total_vente", "nb_ventes", "total", "ventes"])));
-
-    chartVentes30j = new Chart($("chartVentes30j"), {
-        type: "bar",
-        data: {
-            labels: ventesLabels,
-            datasets: [{ label: "Total ventes", data: ventesValues }]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: { x: { ticks: { maxRotation: 0 } } }
-        }
-    });
+    toggleChartEmpty("chartVentes30j", ventesLabels.length === 0);
+    if (ventesLabels.length > 0) {
+        chartVentes30j = new Chart($("chartVentes30j"), {
+            type: "bar",
+            data: {
+                labels: ventesLabels,
+                datasets: [{ label: "Total ventes", data: ventesValues }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { x: { ticks: { maxRotation: 0 } } }
+            }
+        });
+    }
 
     // 2) forecast sma7 (line)
     destroyIf(chartForecast);
+    chartForecast = null;
 
     const fLabels = (data.forecast || []).map(x => toLabel(pick(x, ["jour", "date"])).slice(0, 10));
     const fCA = (data.forecast || []).map(x => toNum(pick(x, ["ca", "total_ca", "montant"])));
     const fSMA7 = (data.forecast || []).map(x => toNum(pick(x, ["sma7", "moyenne_7j"])));
-
-    chartForecast = new Chart($("chartForecast"), {
-        type: "line",
-        data: {
-            labels: fLabels,
-            datasets: [
-                { label: "CA", data: fCA },
-                { label: "SMA7", data: fSMA7 },
-            ]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { position: "bottom" } },
-            elements: { point: { radius: 0 } }
-        }
-    });
+    toggleChartEmpty("chartForecast", fLabels.length === 0);
+    if (fLabels.length > 0) {
+        chartForecast = new Chart($("chartForecast"), {
+            type: "line",
+            data: {
+                labels: fLabels,
+                datasets: [
+                    { label: "CA", data: fCA },
+                    { label: "SMA7", data: fSMA7 },
+                ]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: "bottom" } },
+                elements: { point: { radius: 0 } }
+            }
+        });
+    }
 
     // 3) CA mensuel YTD (bar)
     destroyIf(chartCaMensuel);
+    chartCaMensuel = null;
 
     const mLabels = (data.caMensuel || []).map(x => toLabel(pick(x, ["mois", "month"])));
     const mValues = (data.caMensuel || []).map(x => toNum(pick(x, ["ca_mois", "ca", "total"])));
-
-    chartCaMensuel = new Chart($("chartCaMensuel"), {
-        type: "bar",
-        data: { labels: mLabels, datasets: [{ label: "CA mensuel", data: mValues }] },
-        options: { responsive: true, plugins: { legend: { display: false } } }
-    });
+    toggleChartEmpty("chartCaMensuel", mLabels.length === 0);
+    if (mLabels.length > 0) {
+        chartCaMensuel = new Chart($("chartCaMensuel"), {
+            type: "bar",
+            data: { labels: mLabels, datasets: [{ label: "CA mensuel", data: mValues }] },
+            options: { responsive: true, plugins: { legend: { display: false } } }
+        });
+    }
 
     // 4) CA semaine 12 (line)
     destroyIf(chartCaSemaine);
+    chartCaSemaine = null;
 
     const sLabels = (data.caSemaine || []).map(x => toLabel(pick(x, ["debut_semaine", "an_semaine", "semaine"])));
     const sValues = (data.caSemaine || []).map(x => toNum(pick(x, ["ca_semaine", "ca", "total"])));
-
-    chartCaSemaine = new Chart($("chartCaSemaine"), {
-        type: "line",
-        data: { labels: sLabels, datasets: [{ label: "CA semaine", data: sValues }] },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            elements: { point: { radius: 2 } }
-        }
-    });
+    toggleChartEmpty("chartCaSemaine", sLabels.length === 0);
+    if (sLabels.length > 0) {
+        chartCaSemaine = new Chart($("chartCaSemaine"), {
+            type: "line",
+            data: { labels: sLabels, datasets: [{ label: "CA semaine", data: sValues }] },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                elements: { point: { radius: 2 } }
+            }
+        });
+    }
 
     // 5) Top 5 produits (bar horizontal)
     destroyIf(chartTop5);
+    chartTop5 = null;
 
     const tLabels = (data.top5 || []).map(x => toLabel(pick(x, ["produit", "nom_produit", "nom"])));
     const tValues = (data.top5 || []).map(x => toNum(pick(x, ["total_vendu", "qte", "quantite", "total"])));
-
-    chartTop5 = new Chart($("chartTop5"), {
-        type: "bar",
-        data: { labels: tLabels, datasets: [{ label: "Qté vendue", data: tValues }] },
-        options: { indexAxis: "y", responsive: true, plugins: { legend: { display: false } } }
-    });
+    toggleChartEmpty("chartTop5", tLabels.length === 0);
+    if (tLabels.length > 0) {
+        chartTop5 = new Chart($("chartTop5"), {
+            type: "bar",
+            data: { labels: tLabels, datasets: [{ label: "Qté vendue", data: tValues }] },
+            options: { indexAxis: "y", responsive: true, plugins: { legend: { display: false } } }
+        });
+    }
 
     // 6) répartition catégorie (doughnut)
     destroyIf(chartCat);
+    chartCat = null;
 
     const cLabels = (data.cat || []).map(x => toLabel(pick(x, ["category", "categorie"])) || "—");
     const cValues = (data.cat || []).map(x => toNum(pick(x, ["ca", "total_ca", "montant_total"])));
-
-    chartCat = new Chart($("chartCat"), {
-        type: "doughnut",
-        data: { labels: cLabels, datasets: [{ label: "CA", data: cValues }] },
-        options: { responsive: true, plugins: { legend: { position: "bottom" } } }
-    });
+    toggleChartEmpty("chartCat", cLabels.length === 0);
+    if (cLabels.length > 0) {
+        chartCat = new Chart($("chartCat"), {
+            type: "doughnut",
+            data: { labels: cLabels, datasets: [{ label: "CA", data: cValues }] },
+            options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+        });
+    }
 
     // 7) Top fournisseurs (bar horizontal)
     destroyIf(chartFournisseurs);
+    chartFournisseurs = null;
 
     const foLabels = (data.fournisseurs || []).map(x => toLabel(pick(x, ["fournisseur", "fournisseur_nom", "nom"])));
     const foValues = (data.fournisseurs || []).map(x => toNum(pick(x, ["total_achat", "achat_total", "montant"])));
-
-    chartFournisseurs = new Chart($("chartFournisseurs"), {
-        type: "bar",
-        data: { labels: foLabels, datasets: [{ label: "Total achats", data: foValues }] },
-        options: { indexAxis: "y", responsive: true, plugins: { legend: { display: false } } }
-    });
+    toggleChartEmpty("chartFournisseurs", foLabels.length === 0);
+    if (foLabels.length > 0) {
+        chartFournisseurs = new Chart($("chartFournisseurs"), {
+            type: "bar",
+            data: { labels: foLabels, datasets: [{ label: "Total achats", data: foValues }] },
+            options: { indexAxis: "y", responsive: true, plugins: { legend: { display: false } } }
+        });
+    }
 }
 
 
@@ -199,9 +240,9 @@ function renderListExp(rows) {
     }
 
     el.innerHTML = rows.slice(0, 20).map(r => {
-        const produit = r.produit || "—";
-        const d = r.date_expiration || "—";
-        const q = r.quantite ?? "—";
+        const produit = esc(r.produit || "—");
+        const d = esc(r.date_expiration || "—");
+        const q = esc(r.quantite ?? "—");
         return `
       <div class="li">
         <div class="meta">
@@ -222,7 +263,7 @@ function renderListStockBas(rows) {
     }
 
     el.innerHTML = rows.slice(0, 30).map(r => {
-        const p = r.produit || "—";
+        const p = esc(r.produit || "—");
         const stock = Number(r.total_stock || 0);
         const seuil = Number(r.seuil || 0);
         const badgeClass = stock <= 0 ? "danger" : "warn";
@@ -246,7 +287,7 @@ function renderListResumeStock(rows) {
     }
 
     el.innerHTML = rows.slice(0, 20).map(r => {
-        const p = r.produit || "—";
+        const p = esc(r.produit || "—");
         const stock = Number(r.total_stock || 0);
         return `
       <div class="li">
@@ -358,13 +399,13 @@ async function loadSalesForecast() {
         }
 
         document.getElementById("forecastTomorrow").textContent =
-            `${data.demain.ca_prevu.toFixed(2)} $ / ${data.demain.ventes_prevues} ventes`;
+            `${money(data.demain.ca_prevu)} / ${data.demain.ventes_prevues} ventes`;
 
         document.getElementById("forecastWeek").textContent =
-            `${data.semaine_prochaine.ca_prevu.toFixed(2)} $ / ${data.semaine_prochaine.ventes_prevues} ventes`;
+            `${money(data.semaine_prochaine.ca_prevu)} / ${data.semaine_prochaine.ventes_prevues} ventes`;
 
         document.getElementById("forecastMonth").textContent =
-            `${data.mois_prochain.ca_prevu.toFixed(2)} $ / ${data.mois_prochain.ventes_prevues} ventes`;
+            `${money(data.mois_prochain.ca_prevu)} / ${data.mois_prochain.ventes_prevues} ventes`;
 
     } catch (err) {
         console.error("Erreur prévision:", err);

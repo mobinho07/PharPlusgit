@@ -7,6 +7,7 @@ const API = {
 };
 
 const $ = (id) => document.getElementById(id);
+const esc = (s) => (window.escHtml ? window.escHtml(s) : String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;"));
 
 async function fetchJson(url, opts={}) { 
   const res = await fetch(url, {
@@ -32,9 +33,12 @@ function closeModal() {
   $("modal").style.display = "none";
 }
 
+const CURRENT_USER_ID = Number(localStorage.getItem("user_id") || "0");
+
 function rowActions(u) {
+  const isSelf = Number(u.id_utilisateur) === CURRENT_USER_ID;
   return `
-    <button class="tinybtn" data-act="toggle" data-id="${u.id_utilisateur}">
+    <button class="tinybtn" data-act="toggle" data-id="${u.id_utilisateur}" ${isSelf ? 'disabled title="Impossible de désactiver votre propre compte"' : ""}>
       ${u.actif ? "Désactiver" : "Activer"}
     </button>
     <button class="tinybtn warn" data-act="reset" data-id="${u.id_utilisateur}">
@@ -55,10 +59,10 @@ async function load() {
   const tb = $("tbody");
   tb.innerHTML = rows.map(u => `
     <tr>
-      <td>${u.id_utilisateur}</td>
-      <td>${u.nom}</td>
-      <td>${u.username}</td>
-      <td>${u.role}</td>
+      <td>${Number(u.id_utilisateur)}</td>
+      <td>${esc(u.nom)}</td>
+      <td>${esc(u.username)}</td>
+      <td>${esc(u.role)}</td>
       <td>${u.actif ? "Oui" : "Non"}</td>
       <td>${rowActions(u)}</td>
     </tr>

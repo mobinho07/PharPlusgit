@@ -1,6 +1,9 @@
 import os
+import secrets
 from flask import Flask, jsonify, render_template, redirect, abort
 from flask_cors import CORS
+from config import Config
+from security import enforce_api_security
 from routes.products import products_bp
 from routes.productmgt import productmgt_bp
 from routes.sales import sales_bp
@@ -35,14 +38,19 @@ app = Flask(
     static_url_path="/static",
 )
 
-app.config["SECRET_KEY"] = os.environ.get("PHARMAPLUS_SECRET_KEY") or "dev-secret-change-me"
-CORS(app, resources={r"/api/*": {"origins": [
-    "http://localhost:5000",
-    "http://127.0.0.1:5000",
-    "http://localhost:5500",
-    "http://127.0.0.1:5500",
-]}})
-app.config.from_object('config.Config')
+app.config.from_object(Config)
+if not app.config.get("SECRET_KEY"):
+    app.config["SECRET_KEY"] = secrets.token_hex(32)
+    print("[WARN] PHARMAPLUS_SECRET_KEY absente de .env — clé éphémère générée pour cette session.")
+
+CORS(
+    app,
+    resources={r"/api/*": {"origins": Config.CORS_ORIGINS}},
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+# Middleware RBAC global sur /api/* (deny-by-default)
+app.before_request(enforce_api_security)
 
 # Enregistrement des blueprints API
 app.register_blueprint(products_bp, url_prefix='/api/products')
@@ -130,4 +138,4 @@ if __name__ == '__main__':
     print("Routes enregistrées:")
     for rule in app.url_map.iter_rules():
         print(rule)
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(host=Config.FLASK_HOST, port=Config.FLASK_PORT, debug=Config.FLASK_DEBUG)

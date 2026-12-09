@@ -8,13 +8,13 @@ const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
 const API = {
   catalog: `${API_BASE}/api/master/list`,
   sale: `${API_BASE}/api/saleMvt/vente`,
+  verifyAdmin: `${API_BASE}/api/auth/verify-admin`,
 };
 
 
 const TAX_RATE = 0.14975; // QC (TPS+TVQ) exemple
-const ADMIN_PIN = "1234"; // demo
- 
 const CURRENT_USER_ID = Number(localStorage.getItem("user_id") || "0");
+const esc = (s) => (window.escHtml ? window.escHtml(s) : String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;"));
 
 
 // --- State ---
@@ -284,8 +284,8 @@ function render() {
         <div style="display:flex;align-items:center;gap:8px;">
           <span class="tag">${isDiscount ? "REM" : "ITEM"}</span>
           <div>
-            <div ${isDiscount ? 'class="neg"' : ""}>${line.name}</div>
-            ${!isDiscount ? `<div class="muted">Lot: ${line.id_lot} • Produit: ${line.id_produit} • Code-barres: ${line.code_barre || "—"}</div>` : ""}
+            <div ${isDiscount ? 'class="neg"' : ""}>${esc(line.name)}</div>
+            ${!isDiscount ? `<div class="muted">Lot: ${esc(line.id_lot)} • Produit: ${esc(line.id_produit)} • Code-barres: ${esc(line.code_barre || "—")}</div>` : ""}
           </div>
         </div>
       </td>
@@ -349,9 +349,9 @@ search.addEventListener("input", () => {
   }
 
   sug.innerHTML = res.map(p => `
-    <div class="item" data-lot="${p.id_lot}">
-      <div>${p.name}</div>
-      <div class="muted">${money(p.price)} • Stock: ${p.quantite}${p.unite_mesure ? " " + p.unite_mesure : ""}</div>
+    <div class="item" data-lot="${esc(p.id_lot)}">
+      <div>${esc(p.name)} <small class="muted">(Lot #${esc(p.id_lot)})</small></div>
+      <div class="muted">${money(p.price)} • Stock: ${esc(p.quantite)}${p.date_expiration ? ` • Exp: ${esc(p.date_expiration)}` : ""}</div>
     </div>
   `).join("");
 
@@ -434,10 +434,10 @@ function renderHoldList() {
   list.innerHTML = suspendedCarts.map(h => {
     const totals = computeTotalsFromSnapshot(h.cartSnapshot);
     return `
-      <div class="li" data-hold="${h.holdId}">
+      <div class="li" data-hold="${esc(h.holdId)}">
         <div class="meta">
-          <b>${h.name}</b>
-          <small>${h.time} • ${money(totals.total)}</small>
+          <b>${esc(h.name)}</b>
+          <small>${esc(h.time)} • ${money(totals.total)}</small>
         </div>
         <div class="btns">
           <button class="tinybtn" data-act="resume">Reprendre</button>
@@ -533,13 +533,23 @@ $("btnPay").addEventListener("click", async () => {
   }
 });
 
-// --- Admin modal ---
+// --- Admin modal (vérification serveur /api/auth/verify-admin) ---
 function requireAdmin(action) {
   pendingAdminAction = action;
+  let defaultUser = "";
+  try {
+    const authUser = JSON.parse(localStorage.getItem("auth_user") || "null");
+    if (authUser && (authUser.role === "Admin" || authUser.role === "SuperAdmin")) {
+      defaultUser = authUser.username || "";
+    }
+  } catch { /* ignore */ }
+
+  if ($("adminUser")) $("adminUser").value = defaultUser;
   $("adminPin").value = "";
   $("adminMsg").textContent = "";
   $("adminModal").style.display = "flex";
-  $("adminPin").focus();
+  if (defaultUser) $("adminPin").focus();
+  else if ($("adminUser")) $("adminUser").focus();
 
   if (action.type === "addDiscount") {
     const amt = prompt("Montant de la remise (ex: 2.00) :");
@@ -557,10 +567,22 @@ function closeAdmin() {
 
 $("adminCancel").addEventListener("click", closeAdmin);
 
-$("adminOk").addEventListener("click", () => {
-  const pin = $("adminPin").value.trim();
-  if (pin !== ADMIN_PIN) {
-    $("adminMsg").textContent = "PIN invalide.";
+$("adminOk").addEventListener("click", async () => {
+  const username = ($("adminUser")?.value || "").trim();
+  const password = $("adminPin").value;
+  if (!username || !password) {
+    $("adminMsg").textContent = "Identifiant et mot de passe admin requis.";
+    return;
+  }
+
+  try {
+    $("adminMsg").textContent = "Vérification...";
+    await fetchJson(API.verifyAdmin, {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    });
+  } catch (e) {
+    $("adminMsg").textContent = e.message || "Autorisation refusée.";
     return;
   }
 

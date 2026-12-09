@@ -54,6 +54,37 @@ async function fetchJson(url, opts = {}) {
   return data;
 }
 
+const COL_LABELS = {
+  periode: "Période",
+  produit: "Produit",
+  fournisseur: "Fournisseur",
+  id_lot: "Lot #",
+  type_mouvement: "Type mouvement",
+  raison: "Raison",
+  date_expiration: "Expiration",
+  nb_ventes: "Nb ventes",
+  nb_lots: "Nb lots",
+  nb_mouvements: "Nb mouvements",
+  quantite: "Quantité",
+  quantite_vendue: "Qté vendue",
+  quantite_approvisionnee: "Qté approvisionnée",
+  chiffre_affaires: "Chiffre d'affaires",
+  ventes: "Ventes",
+  cout_achat: "Coût d'achat",
+  marge_brute: "Marge brute",
+  valeur_achat: "Valeur d'achat",
+  prix_achat: "Prix d'achat",
+};
+
+const COL_ORDER = [
+  "periode", "produit", "fournisseur", "id_lot", "type_mouvement", "date_expiration",
+  "nb_ventes", "nb_lots", "nb_mouvements", "quantite", "quantite_vendue", "quantite_approvisionnee",
+  "prix_achat", "ventes", "cout_achat", "marge_brute", "chiffre_affaires", "valeur_achat", "raison"
+];
+
+const MONEY_COLS = new Set(["chiffre_affaires", "ventes", "cout_achat", "marge_brute", "valeur_achat", "prix_achat"]);
+const NUM_COLS = new Set(["nb_ventes", "nb_lots", "nb_mouvements", "quantite", "quantite_vendue", "quantite_approvisionnee", ...MONEY_COLS]);
+
 function renderTable(rows) {
   const host = $("reportTable");
   const count = $("rowCount");
@@ -64,10 +95,22 @@ function renderTable(rows) {
     return;
   }
 
-  const cols = Object.keys(rows[0]);
-  const thead = `<thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>`;
+  const rawCols = Object.keys(rows[0]);
+  const cols = rawCols.sort((a, b) => {
+    const ia = COL_ORDER.indexOf(a);
+    const ib = COL_ORDER.indexOf(b);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  });
+
+  const thead = `<thead><tr>${cols.map(c =>
+    `<th class="${NUM_COLS.has(c) ? "right" : ""}">${esc(COL_LABELS[c] || c)}</th>`
+  ).join("")}</tr></thead>`;
+
   const tbody = `<tbody>${rows.map(r => `
-    <tr>${cols.map(c => `<td>${esc(r[c])}</td>`).join("")}</tr>
+    <tr>${cols.map(c => {
+      const val = MONEY_COLS.has(c) ? money(r[c]) : esc(r[c]);
+      return `<td class="${NUM_COLS.has(c) ? "right" : ""}">${val}</td>`;
+    }).join("")}</tr>
   `).join("")}</tbody>`;
 
   host.innerHTML = `<table>${thead}${tbody}</table>`;

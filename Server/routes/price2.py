@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
 from database import get_db_cursor
+from security import current_user_id
 
 price2_bp = Blueprint("price2", __name__)
 
@@ -28,10 +29,12 @@ def history():
 @price2_bp.route("/change", methods=["POST"])
 def change_price():
     data = request.get_json(silent=True) or {}
-    required = ["id_produit", "nouveau_prix", "id_utilisateur"]
-    for k in required:
+    user_id = current_user_id() or data.get("id_utilisateur")
+    for k in ("id_produit", "nouveau_prix"):
         if data.get(k) in (None, "", 0):
             return jsonify({"success": False, "error": f"{k} requis"}), 400
+    if not user_id:
+        return jsonify({"success": False, "error": "id_utilisateur requis"}), 400
 
     try:
         with get_db_cursor() as (cursor, conn):
@@ -48,7 +51,7 @@ def change_price():
                 INSERT INTO historique_prix (id_produit, ancien_prix, nouveau_prix, modifie_par, motif)
                 VALUES (%s,%s,%s,%s,%s)
             """, (
-                data["id_produit"], ancien, nouveau, data["id_utilisateur"], data.get("motif") or "Ajustement"
+                data["id_produit"], ancien, nouveau, user_id, data.get("motif") or "Ajustement"
             ))
             conn.commit()
 

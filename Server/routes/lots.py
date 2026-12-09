@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
 from database import get_db_cursor
+from security import current_user_id
 
 lots_bp = Blueprint("lots", __name__)
 
@@ -62,11 +63,13 @@ def lot_for_sale():
 @lots_bp.route("", methods=["POST"])
 def create_lot():
     data = request.get_json(silent=True) or {}
+    user_id = current_user_id() or data.get("id_utilisateur")
     # champs requis min
-    required = ["id_produit", "quantite", "prix_achat", "id_utilisateur"]
-    for k in required:
+    for k in ("id_produit", "quantite", "prix_achat"):
         if data.get(k) in (None, "", 0):
             return jsonify({"success": False, "error": f"{k} requis"}), 400
+    if not user_id:
+        return jsonify({"success": False, "error": "id_utilisateur requis"}), 400
 
     try:
         quantite = int(data["quantite"])
@@ -91,14 +94,14 @@ def create_lot():
                 data.get("date_expiration"),
                 data.get("fournisseur"),
                 data["prix_achat"],
-                data["id_utilisateur"]
+                user_id
             ))
             lot_id = cursor.lastrowid
 
             cursor.execute("""
                 INSERT INTO stock_mouvements (id_lot, quantite, type_mouvement, date_mouvement, id_utilisateur, raison)
                 VALUES (%s,%s,'entree', NOW(), %s, %s)
-            """, (lot_id, data["quantite"], data["id_utilisateur"], data.get("raison") or "Approvisionnement"))
+            """, (lot_id, data["quantite"], user_id, data.get("raison") or "Approvisionnement"))
 
             conn.commit()
 
@@ -109,10 +112,12 @@ def create_lot():
 @lots_bp.route("/<int:lot_id>", methods=["PUT"])
 def update_lot(lot_id: int):
     data = request.get_json(silent=True) or {}
-    required = ["quantite", "prix_achat", "id_utilisateur"]
-    for k in required:
+    user_id = current_user_id() or data.get("id_utilisateur")
+    for k in ("quantite", "prix_achat"):
         if data.get(k) in (None, ""):
             return jsonify({"success": False, "error": f"{k} requis"}), 400
+    if not user_id:
+        return jsonify({"success": False, "error": "id_utilisateur requis"}), 400
 
     try:
         new_qty = int(data["quantite"])
@@ -150,7 +155,7 @@ def update_lot(lot_id: int):
                 cursor.execute("""
                     INSERT INTO stock_mouvements (id_lot, quantite, type_mouvement, date_mouvement, id_utilisateur, raison)
                     VALUES (%s,%s,'ajustement', NOW(), %s, %s)
-                """, (lot_id, delta, data["id_utilisateur"], data.get("raison") or "Ajustement"))
+                """, (lot_id, delta, user_id, data.get("raison") or "Ajustement"))
 
             conn.commit()
 

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="/static/css/app.css" />
     <title>PharmaPlus • Module Vente</title>
-    <!-- script src="/static/js/api_logger.js"></script -->
+    <script src="/static/js/auth_guard.js"></script>
     <script src="/static/js/nav.js" defer></script>
     <script src="/static/js/script.js" defer></script>
   </head>
@@ -13,78 +13,7 @@
   <body>
     <div class="app">
       <header>
-        <div id="logo">
-          <img src="/static/img/mobisoft1.png" alt="" />
-        </div>
-        <nav class="nav">
-          <a class="navLink expand-right" href="index.html" aria-label="Vente">
-            <span class="navIco" aria-hidden="true">🧾</span>
-            <span class="navText">Vente</span>
-          </a>
-
-          <a
-            class="navLink expand-both"
-            href="products_admin.html"
-            aria-label="Produits"
-          >
-            <span class="navIco" aria-hidden="true">💊</span>
-            <span class="navText">Produits</span>
-          </a>
-
-          <a
-            class="navLink expand-both"
-            href="dashboard.html"
-            aria-label="Dashboard"
-          >
-            <span class="navIco" aria-hidden="true">📊</span>
-            <span class="navText">Dashboard</span>
-          </a>
-
-          <a
-            class="navLink expand-both"
-            href="suppliers_admin.html"
-            aria-label="Fournisseurs"
-          >
-            <span class="navIco" aria-hidden="true">🚚</span>
-            <span class="navText">Fournisseurs</span>
-          </a>
-
-          <span class="navSep"></span>
-
-          <a
-            class="navLink expand-both"
-            href="settings.html"
-            aria-label="Paramètres"
-          >
-            <span class="navIco" aria-hidden="true">⚙️</span>
-            <span class="navText">Paramètres</span>
-          </a>
-
-          <a
-            class="navLink expand-left"
-            href="users_admin.html"
-            aria-label="Utilisateurs"
-          >
-            <span class="navIco" aria-hidden="true">👥</span>
-            <span class="navText">Utilisateurs</span>
-          </a>
-          <a
-            class="navLink expand-left"
-            href="reporting.html"
-            aria-label="Rapports"
-          >
-            <span class="navIco" aria-hidden="true">🧾</span>
-            <span class="navText">Rapports</span>
-          </a>
-          <a
-            class="navLink expand-both"
-            href="reapprov.html"
-            aria-label="Réapprovisionnement"
-          >
-            <span class="navIco" aria-hidden="true">📦</span>
-            <span class="navText">Réappro</span>
-          </a>
-        </nav>
+        {% include '_navbar.html' %}
 
         <div class="left">
           <div class="pill">Caisse: <b>POS-01</b></div>
@@ -150,10 +79,8 @@
           </div>
 
           <div class="muted">
-            ${money(p.price)} • Stock: ${p.quantite} ${p.date_expiration ? ` •
-            Exp: ${p.date_expiration}` : ""} Astuce: clique une ligne du panier
-            pour la sélectionner, puis utilise le clavier numérique pour
-            modifier la quantité.
+            Astuce : clique une ligne du panier pour la sélectionner, puis
+            utilise le clavier numérique pour modifier la quantité.
           </div>
         </section>
 
@@ -217,17 +144,23 @@
       </div>
     </div>
 
-    <!-- ADMIN MODAL -->
+    <!-- ADMIN MODAL (vérification serveur /api/auth/verify-admin) -->
     <div class="modal" id="adminModal">
       <div class="box">
-        <h4>Autorisation admin requise</h4>
+        <h4>Autorisation administrateur requise</h4>
         <div class="muted">
-          Entrez un PIN admin pour retirer/modifier un article.
+          Entrez les identifiants d'un administrateur pour retirer/modifier un article.
         </div>
         <input
+          id="adminUser"
+          placeholder="Nom d'utilisateur admin"
+          autocomplete="username"
+        />
+        <input
           id="adminPin"
-          placeholder="PIN admin (demo: 1234)"
-          inputmode="numeric"
+          type="password"
+          placeholder="Mot de passe admin"
+          autocomplete="current-password"
         />
         <div class="row2">
           <button id="adminCancel">Annuler</button>
@@ -236,7 +169,5 @@
         <div class="muted" id="adminMsg"></div>
       </div>
     </div>
-
-    <!-- script src="/static/js/auth_guard.js"></script -->
   </body>
 </html>
