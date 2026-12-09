@@ -3,6 +3,7 @@ import secrets
 from flask import Flask, jsonify, render_template, redirect, abort
 from flask_cors import CORS
 from config import Config
+from core.master_schema import ensure_master_schema
 from security import enforce_api_security
 from routes.products import products_bp
 from routes.productmgt import productmgt_bp
@@ -28,6 +29,7 @@ from routes.reporting import reporting_bp
 from routes.checkupdate import system_bp
 from routes.reapprov import reapprov_bp
 from routes.prevision import forecast_bp
+from routes.superadmin import superadmin_bp
 
 BASE_FRONTEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "baseP"))
 
@@ -46,8 +48,14 @@ if not app.config.get("SECRET_KEY"):
 CORS(
     app,
     resources={r"/api/*": {"origins": Config.CORS_ORIGINS}},
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "X-Pharmacy-Id"],
 )
+
+# Initialisation idempotente de la base Master (`pharmaplus_master`)
+try:
+    ensure_master_schema()
+except Exception as _boot_err:
+    print(f"[WARN] Initialisation Master DB reportée : {_boot_err}")
 
 # Middleware RBAC global sur /api/* (deny-by-default)
 app.before_request(enforce_api_security)
@@ -77,10 +85,13 @@ app.register_blueprint(reporting_bp, url_prefix="/api/reporting")
 app.register_blueprint(system_bp, url_prefix="/api/system")
 app.register_blueprint(reapprov_bp, url_prefix="/api/reapprov")
 app.register_blueprint(forecast_bp, url_prefix="/api/forecast")
+app.register_blueprint(superadmin_bp, url_prefix="/api/superadmin")
 
 # Pages HTML servies directement par Flask (baseP/templates)
 FRONTEND_PAGES = {
     "login.html",
+    "change_password.html",
+    "superadmin.html",
     "index.html",
     "dashboard.html",
     "products_admin.html",
@@ -93,6 +104,10 @@ FRONTEND_PAGES = {
 
 PAGE_ALIASES = {
     "login": "login.html",
+    "change-password": "change_password.html",
+    "mot-de-passe": "change_password.html",
+    "superadmin": "superadmin.html",
+    "pharmacies": "superadmin.html",
     "pos": "index.html",
     "vente": "index.html",
     "dashboard": "dashboard.html",

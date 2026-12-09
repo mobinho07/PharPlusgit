@@ -33,15 +33,17 @@ function closeModal() {
   $("modal").style.display = "none";
 }
 
-const CURRENT_USER_ID = Number(localStorage.getItem("user_id") || "0");
+const CURRENT_USER_ID = Number(localStorage.getItem("user_master_id") || localStorage.getItem("user_id") || "0");
+const CURRENT_ROLE = localStorage.getItem("user_role") || "";
 
 function rowActions(u) {
   const isSelf = Number(u.id_utilisateur) === CURRENT_USER_ID;
+  const isProtectedAdmin = u.role === "Admin" && CURRENT_ROLE !== "SuperAdmin" && !isSelf;
   return `
-    <button class="tinybtn" data-act="toggle" data-id="${u.id_utilisateur}" ${isSelf ? 'disabled title="Impossible de désactiver votre propre compte"' : ""}>
+    <button class="tinybtn" data-act="toggle" data-id="${u.id_utilisateur}" ${(isSelf || isProtectedAdmin) ? 'disabled title="Action réservée au SuperAdmin / non autorisée sur votre compte"' : ""}>
       ${u.actif ? "Désactiver" : "Activer"}
     </button>
-    <button class="tinybtn warn" data-act="reset" data-id="${u.id_utilisateur}">
+    <button class="tinybtn warn" data-act="reset" data-id="${u.id_utilisateur}" ${isProtectedAdmin ? 'disabled title="Réservé au SuperAdmin"' : ""}>
       Reset MDP
     </button>
   `;
@@ -105,6 +107,9 @@ $("btnNew").addEventListener("click", () => {
   $("m_nom").value = "";
   $("m_username").value = "";
   $("m_role").value = "Vendeur";
+  // Seul le SuperAdmin peut créer des comptes Admin (règle KelasiPlus)
+  const adminOpt = $("m_role").querySelector('option[value="Admin"]');
+  if (adminOpt) adminOpt.style.display = CURRENT_ROLE === "SuperAdmin" ? "" : "none";
   $("m_password").value = "";
   openModal();
 });

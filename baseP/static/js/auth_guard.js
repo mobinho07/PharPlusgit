@@ -15,14 +15,22 @@
     localStorage.removeItem("auth_token");
     localStorage.removeItem("auth_user");
     localStorage.removeItem("user_id");
+    localStorage.removeItem("user_master_id");
     localStorage.removeItem("user_name");
     localStorage.removeItem("user_role");
+    localStorage.removeItem("active_pharmacy_id");
+    localStorage.removeItem("pharmacy_name");
+    localStorage.removeItem("pharmacy_code");
   }
 
   function currentPageName() {
     const aliasMap = {
       "": "login.html",
       login: "login.html",
+      "change-password": "change_password.html",
+      "mot-de-passe": "change_password.html",
+      superadmin: "superadmin.html",
+      pharmacies: "superadmin.html",
       pos: "index.html",
       vente: "index.html",
       dashboard: "dashboard.html",
@@ -42,8 +50,9 @@
 
   const page = currentPageName();
   const isLoginPage = page === "login.html";
+  const isChangePwdPage = page === "change_password.html";
 
-  // Injecte automatiquement Authorization: Bearer <token> sur tous les appels /api/*
+  // Injecte automatiquement Authorization: Bearer <token> et X-Pharmacy-Id (pour SuperAdmin)
   const rawFetch = window.fetch.bind(window);
   window.fetch = async function (input, init = {}) {
     const urlStr = typeof input === "string" ? input : (input?.url || "");
@@ -54,6 +63,11 @@
       const headers = new Headers(init.headers || (typeof input !== "string" ? input.headers : undefined) || {});
       if (!headers.has("Authorization")) {
         headers.set("Authorization", `Bearer ${token}`);
+      }
+      const role = localStorage.getItem("user_role") || "";
+      const activePhId = localStorage.getItem("active_pharmacy_id");
+      if (role === "SuperAdmin" && activePhId && !urlStr.includes("/api/superadmin/") && !headers.has("X-Pharmacy-Id")) {
+        headers.set("X-Pharmacy-Id", activePhId);
       }
       init = { ...init, headers };
     }
@@ -82,6 +96,7 @@
     return;
   }
 
+  const SUPERADMIN_ONLY_PAGES = new Set(["superadmin.html"]);
   const ADMIN_ONLY_PAGES = new Set([
     "dashboard.html",
     "products_admin.html",
@@ -92,12 +107,17 @@
     "settings.html",
   ]);
 
-  // Vérification serveur du jeton et des permissions de page
+  // Vérification serveur du jeton, du changement MDP obligatoire et des permissions de page
   (async function verifySession() {
     try {
-      const res = await rawFetch(`${API_BASE}/api/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const headers = { Authorization: `Bearer ${token}` };
+      const savedRole = localStorage.getItem("user_role") || "";
+      const activePhId = localStorage.getItem("active_pharmacy_id");
+      if (savedRole === "SuperAdmin" && activePhId) {
+        headers["X-Pharmacy-Id"] = activePhId;
+      }
+
+      const res = await rawFetch(`${API_BASE}/api/auth/me`, { headers });
 
       if (!res.ok) {
         clearAuth();
@@ -114,11 +134,30 @@
       }
 
       localStorage.setItem("auth_user", JSON.stringify(user));
-      localStorage.setItem("user_id", String(user.id_utilisateur ?? ""));
+      localStorage.setItem("user_id", String(user.id_utilisateur ?? user.id_user ?? ""));
+      localStorage.setItem("user_master_id", String(user.id_user ?? ""));
       localStorage.setItem("user_name", String(user.nom ?? ""));
       localStorage.setItem("user_role", String(user.role ?? ""));
 
-      // Un Vendeur n'accède pas aux pages d'administration -> redirection vers POS
+      if (data.pharmacy) {
+        localStorage.setItem("pharmacy_name", String(data.pharmacy.nom ?? ""));
+        localStorage.setItem("pharmacy_code", String(data.pharmacy.code ?? ""));
+        if (user.role !== "SuperAdmin") {
+          localStorage.setItem("active_pharmacy_id", String(data.pharmacy.id_pharmacy ?? ""));
+        }
+      }
+
+      // Changement obligatoire de mot de passe avant le métier
+      if (user.must_change_password && !isChangePwdPage) {
+        window.location.href = "/change_password.html";
+        return;
+      }
+
+      // Garde de page par rôle
+      if (SUPERADMIN_ONLY_PAGES.has(page) && user.role !== "SuperAdmin") {
+        window.location.href = user.role === "Admin" ? "/dashboard.html" : "/index.html";
+        return;
+      }
       if (ADMIN_ONLY_PAGES.has(page) && user.role !== "Admin" && user.role !== "SuperAdmin") {
         window.location.href = "/index.html";
       }

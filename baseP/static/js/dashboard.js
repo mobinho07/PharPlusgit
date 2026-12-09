@@ -394,7 +394,10 @@ async function loadSalesForecast() {
         const data = await res.json();
 
         if (!data.success) {
-            console.error(data.error);
+            const msg = "Données insuffisantes (< 14j)";
+            document.getElementById("forecastTomorrow").textContent = msg;
+            document.getElementById("forecastWeek").textContent = msg;
+            document.getElementById("forecastMonth").textContent = msg;
             return;
         }
 

@@ -130,9 +130,17 @@ L'authentification et le RBAC sont centralisés dans `Server/security.py` (inspi
 | `Admin` | Gestion complète de la pharmacie : produits, lots, prix, fournisseurs, utilisateurs, dashboard, reporting, réapprovisionnement, annulations/retours, paramètres (`PHARMAPLUS_ALLOW_GIT_UPDATE=0` par défaut) |
 | `Vendeur` | Caisse POS uniquement (`/index.html`, `/api/master/list`, `/api/saleMvt/vente`, `/api/lots/for-sale`, `/api/auth/me`, `/api/auth/verify-admin`) |
 
-### 4.2 Architecture cible multi-pharmacie : `SuperAdmin` / `Admin` / `Vendeur` (inspirée de KelasiPlus)
+### 4.2 Architecture Multi-Pharmacie ACTIVE : `SuperAdmin` / `Admin` / `Vendeur` (inspirée de KelasiPlus)
 
-Conformément à la vision retenue (modèle **KelasiPlus** adapté au secteur pharmaceutique), PharmaPlus évoluera vers une architecture multi-pharmacies isolées :
+PharmaPlus implémente désormais l'architecture multi-pharmacies isolées calquée sur **KelasiPlus** :
+
+- **`Server/core/master_schema.py`** : crée idempotentement la base Master `pharmaplus_master` (`pharmacies`, `master_users`, `audit_logs`), enregistre la pharmacie historique `LEGACY` (`pharmaplus`), crée le `SuperAdmin` bootstrap (`superadmin`) et synchronise les comptes existants.
+- **`Server/core/database_router.py` + `Server/database.py`** : valide strictement les noms de bases (`^[A-Za-z0-9_]{1,64}$`, préfixe `pharmaplus_pharma_` ou `LEGACY`) et route automatiquement `get_db_cursor()` vers la base de la pharmacie active (`g.pharmacy["database_name"]`).
+- **`Server/core/pharmacy_context.py`** : verrouille chaque `Admin` et `Vendeur` sur son `pharmacy_id` authentifié (toute tentative d'usurpation via `X-Pharmacy-Id` est rejetée en `403`) ; seul le `SuperAdmin` peut sélectionner une pharmacie active.
+- **`Server/core/pharmacy_provisioning.py`** : provisionne automatiquement une base `pharmaplus_pharma_<code>` à partir de `Server/migrations/pharmacy_base_schema.sql` (10 tables + 8 vues `SQL SECURITY INVOKER` + synchronisation des utilisateurs locaux), gérant le cycle `PENDING → PROVISIONING → CONFIGURING → READY` (et `PROVISIONING_FAILED` + retry).
+- **`Server/routes/superadmin.py`** (`/api/superadmin/*`) : console complète réservée au `SuperAdmin` (`overview`, CRUD pharmacies, provisionnement, suspension/réactivation, archivage logique/restauration, gestion des Admins, journal d'audit Master).
+- **Changement de mot de passe obligatoire** (`POST /api/auth/change-password` + `baseP/templates/change_password.html`) : tout compte créé ou réinitialisé (`must_change_password = 1`) est bloqué en `403 PASSWORD_CHANGE_REQUIRED` sur le métier jusqu'au changement ; pour l'`Admin` d'une pharmacie en `CONFIGURING`, cette étape fait passer la pharmacie à **`READY`**.
+- **Interfaces dédiées** : `baseP/templates/superadmin.html` (`/superadmin`) et `baseP/templates/change_password.html` (`/change-password`, `/mot-de-passe`).
 
 ```text
 Navigateur
@@ -316,6 +324,10 @@ Pour chaque produit actif :
 - **Authentification & RBAC** : migration `003_hash_all_passwords.py` (zéro mot de passe en clair en base), suppression du fallback en clair dans `auth_api.py`, jetons signés + révocation (`logout`) + `GET /api/auth/me` + `POST /api/auth/verify-admin`, middleware `Server/security.py` `deny-by-default`, `id_utilisateur` dérivé serveur, blocage auto-désactivation Admin, assainissement des logs dans `logs_api.py` et `api_logger.js`.
 - **Frontend & UI** : navbar Jinja2 unifiée `_navbar.html`, `auth_guard.js` actif sur toutes les pages protégées, échappement XSS sur tous les `innerHTML`, correction des débordements à `1280×800`, migration `002_fix_utf8_encoding.py` (49 lignes mojibake nettoyées).
 
+### Architecture Multi-Pharmacie (`SuperAdmin` / `Admin` / `Vendeur`) livrée
+- Base Master `pharmaplus_master`, `DatabaseRouter`, `pharmacy_context.py`, `PharmacyProvisioningService` (`pharmacy_base_schema.sql`), `Server/routes/superadmin.py`, `superadmin.html` et `change_password.html`.
+- Isolation physique complète validée entre `LEGACY` (`pharmaplus`) et `PHARMA_GOMBE` (`pharmaplus_pharma_pharma_gombe`), cache ML `prevision.py` isolé par base pharmacie, hiérarchie 3 rôles appliquée.
+
 ### Prochaines étapes planifiées
-1. **Phase Multi-Pharmacie (inspirée de KelasiPlus)** : base Master (`pharmaplus_master`) + `Database Router`, rôle `SuperAdmin` gérant plusieurs pharmacies et leurs `Admin`, cycle de vie & provisioning automatique des bases pharmacies, changement obligatoire de mot de passe initial.
-2. **Phase Industrialisation** : suppression des routes legacy dupliquées, suite de tests `pytest` + tests E2E, serveur WSGI (`waitress`/`gunicorn`) et conteneurisation Docker.
+1. **Industrialisation** : suppression des routes legacy dupliquées, suite de tests `pytest` + tests E2E, serveur WSGI (`waitress`/`gunicorn`) et conteneurisation Docker (`Dockerfile` + `docker-compose.yml`).
+2. **Rapport UAT v3.0 Multi-Pharmacie** : régénération des livrables `.md`, `.docx` et `.pdf` incluant la console SuperAdmin et le parcours multi-sites.

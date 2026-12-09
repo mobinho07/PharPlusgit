@@ -28,21 +28,36 @@ $("btnLogin").addEventListener("click", async () => {
     });
 
     // Après login OK
-    if (resp.token)  localStorage.setItem("auth_token", resp.token);
- 
+    if (resp.token) localStorage.setItem("auth_token", resp.token);
     localStorage.setItem("auth_user", JSON.stringify(resp.user));
-
-    // (Optionnel) si tu gardes les anciennes clés
-    localStorage.setItem("user_id", resp.user.id_utilisateur ?? resp.user.id ?? "");
+    localStorage.setItem("user_id", resp.user.id_utilisateur ?? resp.user.id_user ?? "");
+    localStorage.setItem("user_master_id", resp.user.id_user ?? "");
     localStorage.setItem("user_name", resp.user.nom ?? resp.user.name ?? "");
     localStorage.setItem("user_role", resp.user.role ?? "");
 
+    if (resp.pharmacy) {
+      localStorage.setItem("active_pharmacy_id", String(resp.pharmacy.id_pharmacy ?? ""));
+      localStorage.setItem("pharmacy_name", resp.pharmacy.nom ?? "");
+      localStorage.setItem("pharmacy_code", resp.pharmacy.code ?? "");
+    } else {
+      localStorage.removeItem("active_pharmacy_id");
+      localStorage.removeItem("pharmacy_name");
+      localStorage.removeItem("pharmacy_code");
+    }
 
-
-
-    // Redirection selon le rôle
+    // Redirection selon statut mot de passe et rôle
+    if (resp.user?.must_change_password) {
+      window.location.href = "/change_password.html";
+      return;
+    }
     const role = (resp.user?.role || "").trim();
-    window.location.href = (role === "Admin" || role === "SuperAdmin") ? "/dashboard.html" : "/index.html";
+    if (role === "SuperAdmin") {
+      window.location.href = "/superadmin.html";
+    } else if (role === "Admin") {
+      window.location.href = "/dashboard.html";
+    } else {
+      window.location.href = "/index.html";
+    }
   } catch (e) {
 
     let message = "";

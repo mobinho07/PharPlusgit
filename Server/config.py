@@ -15,6 +15,14 @@ class Config:
     DB_NAME = os.environ.get("DB_NAME", "pharmaplus")
     DB_PORT = int(os.environ.get("DB_PORT", "3306"))
 
+    # Architecture Multi-Pharmacie (inspirée de KelasiPlus)
+    MYSQL_MASTER_DB = os.environ.get("MYSQL_MASTER_DB", "pharmaplus_master")
+    MYSQL_PHARMACY_DB_PREFIX = os.environ.get("MYSQL_PHARMACY_DB_PREFIX", "pharmaplus_pharma_")
+    SUPERADMIN_USERNAME = os.environ.get("SUPERADMIN_USERNAME", "superadmin")
+    SUPERADMIN_PASSWORD = os.environ.get("SUPERADMIN_PASSWORD", "SuperPharma#2026")
+    SUPERADMIN_NAME = os.environ.get("SUPERADMIN_NAME", "Super Administrateur PharmaPlus")
+    SUPERADMIN_EMAIL = os.environ.get("SUPERADMIN_EMAIL", "superadmin@pharmaplus.local")
+
     # Sécurité
     SECRET_KEY = os.environ.get("PHARMAPLUS_SECRET_KEY") or ""
     TOKEN_TTL_SECONDS = int(os.environ.get("PHARMAPLUS_TOKEN_TTL_SECONDS", "43200"))

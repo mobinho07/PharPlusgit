@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/static/css/app.css" />
+    <title>PharmaPlus • Console SuperAdmin</title>
+    <script src="/static/js/auth_guard.js"></script>
+    <script src="/static/js/superadmin.js" defer></script>
+    <script src="/static/js/nav.js" defer></script>
+  </head>
+
+  <body>
+    <div class="app">
+      <header>
+        {% include '_navbar.html' %}
+        <div class="left">
+          <div class="pill">Console: <b>SuperAdmin Multi-Pharmacie</b></div>
+        </div>
+        <div class="actions">
+          <button id="btnRefresh">Actualiser</button>
+          <button class="primary" id="btnNewPharmacy">+ Nouvelle pharmacie</button>
+        </div>
+      </header>
+
+      <!-- KPI Globaux -->
+      <section class="kpiGrid">
+        <div class="kpiCard">
+          <div class="kpiLabel">Pharmacies (Total)</div>
+          <div class="kpiValue" id="kpiTotalPh">0</div>
+          <div class="kpiHint">Parc multi-sites enregistré</div>
+        </div>
+        <div class="kpiCard">
+          <div class="kpiLabel">Prêtes (READY)</div>
+          <div class="kpiValue" id="kpiReadyPh">0</div>
+          <div class="kpiHint">Bases provisionnées & opérationnelles</div>
+        </div>
+        <div class="kpiCard warn">
+          <div class="kpiLabel">En attente / Config</div>
+          <div class="kpiValue" id="kpiPendingPh">0</div>
+          <div class="kpiHint">PENDING / PROVISIONING / CONFIGURING</div>
+        </div>
+        <div class="kpiCard">
+          <div class="kpiLabel">Utilisateurs actifs</div>
+          <div class="kpiValue" id="kpiUsers">0</div>
+          <div class="kpiHint" id="kpiUsersHint">Admins & Vendeurs</div>
+        </div>
+      </section>
+
+      <!-- Liste des pharmacies -->
+      <section class="card">
+        <div class="panelHead" style="margin-bottom: 10px">
+          <div>
+            <h1>Gestion des pharmacies</h1>
+            <div class="muted">
+              Provisionnement automatique de bases isolées, cycle de vie et gestion des comptes Admin.
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input id="qPh" placeholder="Rechercher code, nom, ville..." style="width:230px" />
+            <label class="pill" style="cursor:pointer">
+              <input type="checkbox" id="chkArchived" style="width:auto;margin:0" />
+              Afficher archivées
+            </label>
+          </div>
+        </div>
+
+        <div class="tableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Pharmacie / Ville</th>
+                <th>Base MySQL</th>
+                <th>Provisioning</th>
+                <th>Statut</th>
+                <th class="right">Admins / Vendeurs</th>
+                <th class="right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="phTbody">
+              <tr><td colspan="7" class="muted">Chargement...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Journal d'audit Master -->
+      <section class="card">
+        <div class="panelHead" style="margin-bottom: 10px">
+          <h3>Journal d'audit Master</h3>
+          <span class="tag" id="auditCount">0 événement(s)</span>
+        </div>
+        <div class="tableWrap" style="max-height: 280px">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Acteur</th>
+                <th>Rôle</th>
+                <th>Pharmacie</th>
+                <th>Action</th>
+                <th>Détails</th>
+              </tr>
+            </thead>
+            <tbody id="auditTbody">
+              <tr><td colspan="6" class="muted">Chargement...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Modal Nouvelle Pharmacie + Admin initial -->
+    <div class="modal" id="modalCreatePh">
+      <div class="box modal-lg">
+        <h4>Nouvelle pharmacie + Administrateur initial</h4>
+        <div class="row">
+          <div class="field">
+            <div class="muted">Code unique * (ex: KIN_GOMBE)</div>
+            <input id="ph_code" placeholder="KIN_GOMBE" />
+          </div>
+          <div class="field">
+            <div class="muted">Nom de la pharmacie *</div>
+            <input id="ph_nom" placeholder="Pharmacie de la Gombe" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <div class="muted">Ville</div>
+            <input id="ph_ville" placeholder="Kinshasa" />
+          </div>
+          <div class="field">
+            <div class="muted">Téléphone</div>
+            <input id="ph_tel" placeholder="+243..." />
+          </div>
+        </div>
+        <div class="field">
+          <div class="muted">Email pharmacie</div>
+          <input id="ph_email" placeholder="contact@pharmacie.cd" />
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--line);margin:4px 0" />
+        <div class="muted"><b>Premier compte Administrateur</b> (changement de mot de passe exigé à la 1ère connexion)</div>
+
+        <div class="row">
+          <div class="field">
+            <div class="muted">Nom complet Admin *</div>
+            <input id="adm_nom" placeholder="Dr. Grâce Mukendi" />
+          </div>
+          <div class="field">
+            <div class="muted">Identifiant Admin *</div>
+            <input id="adm_username" placeholder="admin_gombe" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <div class="muted">Email Admin</div>
+            <input id="adm_email" placeholder="admin@pharmacie.cd" />
+          </div>
+          <div class="field">
+            <div class="muted">Mot de passe temporaire * (min 8 car.)</div>
+            <input id="adm_password" type="password" placeholder="••••••••" />
+          </div>
+        </div>
+
+        <label class="pill" style="cursor:pointer;width:fit-content">
+          <input type="checkbox" id="ph_provision_now" checked style="width:auto;margin:0" />
+          Provisionner la base MySQL immédiatement
+        </label>
+
+        <div class="row2">
+          <button id="btnCancelCreatePh">Annuler</button>
+          <button class="primary" id="btnSubmitCreatePh">Créer la pharmacie</button>
+        </div>
+        <div class="muted" id="createPhMsg"></div>
+      </div>
+    </div>
+
+    <!-- Modal Admins d'une pharmacie -->
+    <div class="modal" id="modalAdmins">
+      <div class="box modal-lg">
+        <h4 id="adminsModalTitle">Utilisateurs de la pharmacie</h4>
+        <div class="tableWrap" style="max-height:220px">
+          <table>
+            <thead>
+              <tr>
+                <th>Nom</th>
+                <th>Username</th>
+                <th>Rôle</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody id="adminsTbody"></tbody>
+          </table>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--line);margin:4px 0" />
+        <div class="muted"><b>Ajouter un compte Admin à cette pharmacie</b></div>
+        <div class="row">
+          <input id="newAdmNom" placeholder="Nom complet" />
+          <input id="newAdmUser" placeholder="Username" />
+          <input id="newAdmPwd" type="password" placeholder="Mot de passe initial (8+ car.)" />
+        </div>
+        <div class="row2">
+          <button id="btnCloseAdmins">Fermer</button>
+          <button class="primary" id="btnAddAdmin">+ Ajouter Admin</button>
+        </div>
+        <div class="muted" id="adminsMsg"></div>
+      </div>
+    </div>
+  </body>
+</html>

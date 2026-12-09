@@ -6,11 +6,12 @@ import pandas as pd
 from sklearn.linear_model import Ridge
 
 from database import get_db_cursor
+from core.pharmacy_context import get_current_pharmacy
 
 forecast_bp = Blueprint("forecast_bp", __name__)
 
-# Cache mémoire simple (TTL = 5 minutes) pour éviter de ré-entraîner à chaque appel
-_FORECAST_CACHE = {"ts": 0.0, "payload": None}
+# Cache mémoire isolé par base pharmacie (TTL = 5 minutes)
+_FORECAST_CACHE: dict[str, dict] = {}
 CACHE_TTL_SECONDS = 300
 
 
@@ -52,14 +53,18 @@ def _build_features(dates: pd.Series, origin_date: pd.Timestamp) -> pd.DataFrame
 @forecast_bp.route("/sales", methods=["GET"])
 def forecast_sales():
     try:
+        ph = get_current_pharmacy()
+        cache_key = (ph.get("database_name") if ph else None) or "default"
+        cached = _FORECAST_CACHE.get(cache_key)
         force_refresh = request.args.get("refresh") in ("1", "true", "yes")
         now_ts = time.time()
         if (
             not force_refresh
-            and _FORECAST_CACHE["payload"] is not None
-            and (now_ts - _FORECAST_CACHE["ts"]) < CACHE_TTL_SECONDS
+            and cached is not None
+            and cached.get("payload") is not None
+            and (now_ts - cached.get("ts", 0.0)) < CACHE_TTL_SECONDS
         ):
-            return jsonify(_FORECAST_CACHE["payload"])
+            return jsonify(cached["payload"])
 
         rows = get_sales_history()
 
@@ -143,8 +148,7 @@ def forecast_sales():
             ]
         }
 
-        _FORECAST_CACHE["ts"] = now_ts
-        _FORECAST_CACHE["payload"] = payload
+        _FORECAST_CACHE[cache_key] = {"ts": now_ts, "payload": payload}
         return jsonify(payload)
 
     except Exception as e:
