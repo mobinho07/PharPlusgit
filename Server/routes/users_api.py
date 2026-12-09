@@ -4,6 +4,17 @@ from database import get_db_cursor
 
 users_api_bp = Blueprint("users_api", __name__)
 
+# Modèle de rôles actuel (prêt pour extension SuperAdmin / Admin / Vendeur)
+ALLOWED_ROLES = ("Admin", "Vendeur")
+
+def _normalize_role(raw_role: str):
+    r = (raw_role or "").strip().lower()
+    if r == "admin":
+        return "Admin"
+    if r in ("vendeur", "caissier"):
+        return "Vendeur"
+    return None
+
 @users_api_bp.route("/list", methods=["GET"]) 
 def list_users():
     q = (request.args.get("q") or "").strip()
@@ -23,8 +34,9 @@ def list_users():
         params += [like, like]
 
     if role:
+        norm_role = _normalize_role(role) or role
         sql += " AND role = %s"
-        params.append(role)
+        params.append(norm_role)
 
     if actif in ("0", "1"):
         sql += " AND actif = %s"
@@ -44,20 +56,24 @@ def list_users():
 def create_user():
     payload = request.get_json(silent=True) or {}
     nom = (payload.get("nom") or "").strip()
-    username = (payload.get("username") or "").strip()
-    role = (payload.get("role") or "caissier").strip()
+    username = (payload.get("username") or "").strip().lower()
+    role = _normalize_role(payload.get("role") or "Vendeur")
     password = (payload.get("password") or "").strip()
 
     if not nom or not username or not password:
         return jsonify({"success": False, "error": "nom, username et password requis"}), 400
 
-    if role not in ("Admin", "caissier", "manager"):
-        return jsonify({"success": False, "error": "role invalide"}), 400
+    if role not in ALLOWED_ROLES:
+        return jsonify({"success": False, "error": f"role invalide (attendus: {', '.join(ALLOWED_ROLES)})"}), 400
 
     pwd_hash = generate_password_hash(password)
 
     try:
         with get_db_cursor() as (cursor, conn):
+            cursor.execute("SELECT id_utilisateur FROM utilisateurs WHERE LOWER(username)=LOWER(%s) LIMIT 1", (username,))
+            if cursor.fetchone():
+                return jsonify({"success": False, "error": "Ce nom d'utilisateur existe déjà"}), 409
+
             cursor.execute("""
                 INSERT INTO utilisateurs(nom, username, mot_de_passe, role, actif)
                 VALUES(%s,%s,%s,%s,1)
@@ -66,7 +82,6 @@ def create_user():
             new_id = cursor.lastrowid
         return jsonify({"success": True, "id_utilisateur": new_id})
     except Exception as e:
-        # si username duplicate
         return jsonify({"success": False, "error": str(e)}), 400
 
 @users_api_bp.route("/update/<int:user_id>", methods=["PUT"]) 
@@ -84,10 +99,11 @@ def update_user(user_id):
         params.append(nom)
 
     if role:
-        if role not in ("Admin", "caissier", "manager"):
-            return jsonify({"success": False, "error": "role invalide"}), 400
+        norm_role = _normalize_role(role)
+        if norm_role not in ALLOWED_ROLES:
+            return jsonify({"success": False, "error": f"role invalide (attendus: {', '.join(ALLOWED_ROLES)})"}), 400
         fields.append("role=%s")
-        params.append(role)
+        params.append(norm_role)
 
     if actif in (0, 1, True, False, "0", "1"):
         fields.append("actif=%s")

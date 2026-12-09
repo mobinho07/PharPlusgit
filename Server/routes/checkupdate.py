@@ -5,21 +5,29 @@ import sys
 
 system_bp = Blueprint("system_bp", __name__)
 
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SERVER_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 @system_bp.route("/version", methods=["GET"])
 def system_version():
     try:
         result = subprocess.run(
             ["git", "describe", "--tags", "--always"],
-            cwd=BASE_DIR,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True
+        )
+        branch = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=REPO_ROOT,
             capture_output=True,
             text=True
         )
 
         return jsonify({
             "success": True,
-            "version": result.stdout.strip()
+            "version": result.stdout.strip(),
+            "branch": branch.stdout.strip()
         })
 
     except Exception as e:
@@ -32,9 +40,17 @@ def system_version():
 @system_bp.route("/update", methods=["POST"])
 def system_update():
     try:
+        branch_res = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True
+        )
+        current_branch = branch_res.stdout.strip() or "main"
+
         pull_result = subprocess.run(
-            ["git", "pull", "origin", "main"],
-            cwd=BASE_DIR,
+            ["git", "pull", "origin", current_branch],
+            cwd=REPO_ROOT,
             capture_output=True,
             text=True
         )
@@ -45,16 +61,18 @@ def system_update():
                 "error": pull_result.stderr
             }), 500
 
+        req_file = os.path.join(SERVER_DIR, "requirements.txt")
         pip_result = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "-r", "requirements.txt"],
-            cwd=BASE_DIR,
+            [sys.executable, "-m", "pip", "install", "-r", req_file],
+            cwd=REPO_ROOT,
             capture_output=True,
             text=True
         )
 
         return jsonify({
             "success": True,
-            "message": "Mise à jour terminée. Redémarre l'application.",
+            "message": f"Mise à jour terminée sur la branche '{current_branch}'. Redémarre l'application.",
+            "branch": current_branch,
             "git": pull_result.stdout,
             "pip": pip_result.stdout
         })

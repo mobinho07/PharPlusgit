@@ -1,6 +1,7 @@
 // ====== CONFIG ======
-const API_BASE = "http://localhost:5000/api"; // ajuste si besoin
-const DEMO_USER_ID = 1; // TODO: remplacer par utilisateur connecté
+const API_ORIGIN = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
+const API_BASE = `${API_ORIGIN}/api`;
+const getCurrentUserId = () => Number(localStorage.getItem("user_id") || "1");
 
 // ====== HELPERS ======
 const $ = (id) => document.getElementById(id);
@@ -333,7 +334,7 @@ async function submitLot(){
     fournisseur: $("l_fournisseur").value.trim() || null,
     prix_achat: Number($("l_prix_achat").value || 0),
     raison: $("l_raison").value.trim() || null,
-    id_utilisateur: DEMO_USER_ID,
+    id_utilisateur: getCurrentUserId(),
   };
 
   if(!payload.quantite || payload.quantite <= 0) throw new Error("Quantité invalide.");
@@ -368,7 +369,7 @@ async function submitPrice(){
     body: JSON.stringify({
       id_produit: selectedProductId,
       nouveau_prix,
-      id_utilisateur: DEMO_USER_ID,
+      id_utilisateur: getCurrentUserId(),
       motif: $("priceMotif").value.trim() || "Ajustement de prix"
     })
   });

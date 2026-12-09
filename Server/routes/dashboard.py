@@ -23,11 +23,14 @@ QUERIES = {
         SELECT COUNT(DISTINCT p.id_produit) AS nb_produits_actifs
         FROM produits p
         JOIN lot_stock ls ON p.id_produit = ls.id_produit
-        WHERE p.actif = 1 AND ls.quantite > 0;
+        WHERE p.actif = 1
+          AND ls.quantite > 0
+          AND (ls.date_expiration IS NULL OR ls.date_expiration > CURDATE());
     """,
     "kpi_valeur_stock": """
         SELECT COALESCE(SUM(ls.quantite * ls.prix_achat),0) AS valeur_stock
-        FROM lot_stock ls;
+        FROM lot_stock ls
+        WHERE ls.quantite > 0;
     """,
     "kpi_ca_ytd": """
         SELECT COALESCE(SUM(montant_total),0) AS ca_ytd
@@ -67,11 +70,12 @@ QUERIES = {
         LIMIT 5;
     """,
     "repartition_categorie_30j": """
-        SELECT p.category, COALESCE(SUM(v.montant_total),0) AS ca
+        SELECT COALESCE(p.category, 'Non classé') AS category,
+               COALESCE(SUM(lv.quantite * lv.prix_unitaire), 0) AS ca
         FROM ventes v
-        JOIN lignes_vente lv ON v.id_vente=lv.id_vente
-        JOIN lot_stock ls ON lv.id_lot=ls.id_lot
-        JOIN produits p ON ls.id_produit=p.id_produit
+        JOIN lignes_vente lv ON v.id_vente = lv.id_vente
+        JOIN lot_stock ls ON lv.id_lot = ls.id_lot
+        JOIN produits p ON ls.id_produit = p.id_produit
         WHERE v.annule='0' AND v.date_vente >= (CURDATE() - INTERVAL 30 DAY)
         GROUP BY p.category
         ORDER BY ca DESC;
@@ -79,10 +83,12 @@ QUERIES = {
 
     # Alertes / stock
     "alertes_expiration_30j": """
-        SELECT produit, DATE_FORMAT(date_expiration, '%d-%m-%Y') as date_expiration, quantite
-
-        FROM vue_produits_expiration_proche
-        ORDER BY date_expiration ASC;
+        SELECT v.produit,
+               DATE_FORMAT(v.date_expiration, '%d-%m-%Y') AS date_expiration,
+               v.quantite
+        FROM vue_produits_expiration_proche v
+        WHERE v.quantite > 0
+        ORDER BY v.date_expiration ASC;
     """,
     "stock_bas": """
         SELECT produit, total_stock, seuil
@@ -96,9 +102,12 @@ QUERIES = {
     """,
     "stock_delta_30j": """
         SELECT DATE(date_mouvement) AS jour,
-               SUM(CASE WHEN type_mouvement='entree' THEN quantite
-                        WHEN type_mouvement='sortie' THEN -quantite
-                        ELSE 0 END) AS delta
+               SUM(CASE
+                       WHEN LOWER(type_mouvement) IN ('entree', 'retour', 'annulation', 'annulation vente') THEN quantite
+                       WHEN LOWER(type_mouvement) = 'sortie' THEN -quantite
+                       WHEN LOWER(type_mouvement) IN ('ajustement', 'modification stock') THEN quantite
+                       ELSE 0
+                   END) AS delta
         FROM stock_mouvements
         WHERE date_mouvement >= (CURDATE() - INTERVAL 30 DAY)
         GROUP BY DATE(date_mouvement)
@@ -134,12 +143,18 @@ QUERIES = {
       AND ls.date_approvisionnement >= (CURDATE() - INTERVAL 30 DAY);
     """,
 
-    # Top fournisseurs (30 jours)
+    # Top fournisseurs (30 jours) — basé sur la quantité initiale approvisionnée
     "chart_top_fournisseurs_30j": """
     SELECT f.nom AS fournisseur,
-           COALESCE(SUM(ls.quantite * ls.prix_achat),0) AS total_achat
+           COALESCE(SUM(COALESCE(ent.qte_entree, ls.quantite) * ls.prix_achat), 0) AS total_achat
     FROM lot_stock ls
     JOIN fournisseurs f ON f.id_fournisseur = ls.fournisseur
+    LEFT JOIN (
+        SELECT id_lot, SUM(quantite) AS qte_entree
+        FROM stock_mouvements
+        WHERE LOWER(type_mouvement) = 'entree'
+        GROUP BY id_lot
+    ) ent ON ent.id_lot = ls.id_lot
     WHERE ls.date_approvisionnement >= (CURDATE() - INTERVAL 30 DAY)
     GROUP BY f.nom
     ORDER BY total_achat DESC
@@ -179,4 +194,19 @@ def dashboard():
         return jsonify({"success": True, "name": name, "data": rows})
     except Exception as e:
         print("Erreur /api/dashboard:", e)
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@dashboard_bp.route('/summary', methods=["GET"])
+def dashboard_summary():
+    """Agrège toutes les requêtes du dashboard en une seule connexion DB."""
+    try:
+        data = {}
+        with get_db_cursor() as (cursor, conn):
+            for name, sql in QUERIES.items():
+                cursor.execute(sql)
+                data[name] = cursor.fetchall()
+        return jsonify({"success": True, "data": data})
+    except Exception as e:
+        print("Erreur /api/dashboard/summary:", e)
         return jsonify({"success": False, "error": str(e)}), 500

@@ -54,10 +54,16 @@ REPORTS = {
     "purchases_by_supplier": """
         SELECT COALESCE(f.nom, 'Non défini') AS fournisseur,
                COUNT(ls.id_lot) AS nb_lots,
-               COALESCE(SUM(ls.quantite),0) AS quantite_approvisionnee,
-               COALESCE(SUM(ls.quantite * ls.prix_achat),0) AS valeur_achat
+               COALESCE(SUM(COALESCE(ent.qte_entree, ls.quantite)), 0) AS quantite_approvisionnee,
+               COALESCE(SUM(COALESCE(ent.qte_entree, ls.quantite) * ls.prix_achat), 0) AS valeur_achat
         FROM lot_stock ls
         LEFT JOIN fournisseurs f ON f.id_fournisseur = ls.fournisseur
+        LEFT JOIN (
+            SELECT id_lot, SUM(quantite) AS qte_entree
+            FROM stock_mouvements
+            WHERE LOWER(type_mouvement) = 'entree'
+            GROUP BY id_lot
+        ) ent ON ent.id_lot = ls.id_lot
         WHERE DATE(ls.date_approvisionnement) BETWEEN %s AND %s
         GROUP BY fournisseur
         ORDER BY valeur_achat DESC

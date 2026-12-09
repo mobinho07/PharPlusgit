@@ -2,9 +2,11 @@
 // PharmaPlus - Dashboard (API)
 // =============================
 
-const API_BASE = "http://127.0.0.1:5000";
+const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
 const API = {
     query: `${API_BASE}/api/dashboard/query`,
+    summary: `${API_BASE}/api/dashboard/summary`,
+    forecast: `${API_BASE}/api/forecast/sales`,
 };
 
 // ---------- helpers ----------
@@ -268,42 +270,13 @@ async function refreshAll() {
     try {
         setStatus(true, "");
 
-        // 1) On définit les queries par nom
-        const Q = {
-            // KPIs
-            kpi_ca_jour: "kpi_ca_jour",
-            kpi_nb_ventes_jour: "kpi_nb_ventes_jour",
-            kpi_nb_alertes_stock: "kpi_nb_alertes_stock",
-            kpi_nb_produits_actifs: "kpi_nb_produits_actifs",
-            kpi_valeur_stock: "kpi_valeur_stock",
-            kpi_ca_ytd: "kpi_ca_ytd",
-
-            // (tes KPIs ajoutés)
-            kpi_nb_produits_expires_en_stock: "kpi_nb_produits_expires_en_stock",
-            kpi_marge_brute_30j: "kpi_marge_brute_30j",
-            kpi_nb_fournisseurs_30j: "kpi_nb_fournisseurs_30j",
-
-            // Charts
-            chart_ventes_30j: "chart_ventes_30j",
-            chart_ca_mensuel_ytd: "chart_ca_mensuel_ytd",
-            chart_ca_par_semaine_12: "chart_ca_par_semaine_12",
-            top5_produits_30j: "top5_produits_30j",
-            repartition_categorie_30j: "repartition_categorie_30j",
-            chart_top_fournisseurs_30j: "chart_top_fournisseurs_30j",
-
-            // Lists
-            alertes_expiration_30j: "alertes_expiration_30j",
-            stock_bas: "stock_bas",
-            resume_stock: "resume_stock",
-
-            // Forecast
-            forecast_sma7: "forecast_sma7",
-        };
-
-        // 2) Exécution en parallèle, puis reconstruction dans un objet "byName"
-        const entries = Object.entries(Q);
-        const results = await Promise.all(entries.map(([key, name]) => postQuery(name)));
-        const byName = Object.fromEntries(entries.map(([key], i) => [key, results[i]]));
+        // 1) Chargement agrégé en 1 seule requête HTTP (au lieu de 19 POST parallèles)
+        const res = await fetch(API.summary);
+        const payload = await res.json();
+        if (!res.ok || payload?.success !== true) {
+            throw new Error(payload?.error || `HTTP ${res.status}`);
+        }
+        const byName = payload.data || {};
 
         // 3) KPIs
         setKpi("kpi_ca_jour", byName.kpi_ca_jour?.[0]?.ca_jour, true);
@@ -322,11 +295,8 @@ async function refreshAll() {
         $("tagVentes30j").textContent = `${(byName.chart_ventes_30j || []).length} points`;
         $("tagForecast").textContent = `${(byName.forecast_sma7 || []).length} jours`;
         $("tagCA").textContent = `YTD: ${money(byName.kpi_ca_ytd?.[0]?.ca_ytd)}`;
-
-
-        // check rapide
-        console.log("ventes30j sample:", (byName.chart_ventes_30j || [])[0]);
-        console.log("caMensuel sample:", (byName.chart_ca_mensuel_ytd || [])[0]);
+        const totalAlertes = (byName.alertes_expiration_30j || []).length + (byName.stock_bas || []).length;
+        if ($("tagAlertes")) $("tagAlertes").textContent = `${totalAlertes} alerte(s)`;
 
         // 5) Charts
         buildCharts({
@@ -379,7 +349,7 @@ $("btnAuto").addEventListener("click", () => setAuto(!autoOn));
 
 async function loadSalesForecast() {
     try {
-        const res = await fetch("http://127.0.0.1:5000/api/forecast/sales");
+        const res = await fetch(API.forecast);
         const data = await res.json();
 
         if (!data.success) {
@@ -404,7 +374,8 @@ async function loadSalesForecast() {
 document.addEventListener("DOMContentLoaded", () => {
     loadSalesForecast();
 
+    // Rafraîchissement aligné avec le cache serveur (5 min)
     setInterval(() => {
         loadSalesForecast();
-    }, 10000);
+    }, 300_000);
 });

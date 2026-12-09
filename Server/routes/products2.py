@@ -3,12 +3,21 @@ from database import get_db_cursor
 
 products2_bp = Blueprint("products2", __name__)
 
+
+@products2_bp.route("/ping", methods=["GET"])
+def ping_products():
+    return jsonify({"success": True, "status": "ok"})
+
+
 @products2_bp.route("", methods=["GET"])
 def list_products():
     search = (request.args.get("search") or "").strip()
     active = request.args.get("active")  # "1" / "0" / ""
     category = (request.args.get("category") or "").strip()
-    limit = int(request.args.get("limit") or 60) # Default limit 60
+    try:
+        limit = max(1, min(int(request.args.get("limit") or 60), 500))
+    except ValueError:
+        limit = 60
 
     where = []
     params = []

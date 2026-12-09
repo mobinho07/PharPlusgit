@@ -15,7 +15,7 @@ def gerer_produit():
         with get_db_cursor() as (cursor,conn):
             if action == "create":
                 cursor.execute("""
-                    INSERT INTO Produits (nom, description, prix_unitaire, code_barre, image_produit)
+                    INSERT INTO produits (nom, description, prix_unitaire, code_barre, image_produit)
                     VALUES (%s, %s, %s, %s, %s)""",(
                     data["nom"], data.get("description"), data["prix_unitaire"],
                     data.get("code_barre"), data.get("image_produit")))
@@ -24,7 +24,7 @@ def gerer_produit():
 
             elif action == "update":
                 cursor.execute("""
-                    UPDATE Produits
+                    UPDATE produits
                     SET nom = %s, description = %s, prix_unitaire = %s, code_barre = %s, image_produit = %s
                     WHERE id_produit = %s""",(
                     data["nom"], data.get("description"), data["prix_unitaire"],
@@ -33,11 +33,24 @@ def gerer_produit():
                 return jsonify({"status": "success", "message": "Produit mis à jour"})
 
             elif action == "delete":
+                cursor.execute("""
+                    SELECT COUNT(*) AS n
+                    FROM lignes_vente lv
+                    JOIN lot_stock ls ON ls.id_lot = lv.id_lot
+                    WHERE ls.id_produit = %s
+                """, (data["id_produit"],))
+                linked_sales = int(cursor.fetchone()["n"]) # type: ignore
+                if linked_sales > 0:
+                    cursor.execute("UPDATE produits SET actif = 0 WHERE id_produit = %s", (data["id_produit"],))
+                    conn.commit()
+                    return jsonify({
+                        "status": "success",
+                        "message": f"Produit lié à {linked_sales} ligne(s) de vente : désactivé (actif=0) pour préserver l'historique."
+                    })
                 if cascade:
-                    cursor.execute("DELETE FROM Lignes_vente WHERE id_lot IN (SELECT id_lot FROM Lot_Stock WHERE id_produit = %s)", (data["id_produit"],))
-                    cursor.execute("DELETE FROM Stock_Mouvements WHERE id_lot IN (SELECT id_lot FROM Lot_Stock WHERE id_produit = %s)", (data["id_produit"],))
-                    cursor.execute("DELETE FROM Lot_Stock WHERE id_produit = %s", (data["id_produit"],))
-                cursor.execute("DELETE FROM Produits WHERE id_produit = %s", (data["id_produit"],))
+                    cursor.execute("DELETE FROM stock_mouvements WHERE id_lot IN (SELECT id_lot FROM lot_stock WHERE id_produit = %s)", (data["id_produit"],))
+                    cursor.execute("DELETE FROM lot_stock WHERE id_produit = %s", (data["id_produit"],))
+                cursor.execute("DELETE FROM produits WHERE id_produit = %s", (data["id_produit"],))
                 conn.commit()
                 return jsonify({"status": "success", "message": "Produit supprimé"})
             
@@ -49,19 +62,19 @@ def gerer_produit():
                 if code_barre:
                     cursor.execute("""
                         SELECT nom, description, prix_unitaire, code_barre, image_produit, date_creation, actif
-                        FROM Produits
+                        FROM produits
                         WHERE code_barre = %s
                     """, (code_barre,))
                 elif nom:
                     cursor.execute("""
                         SELECT nom, description, prix_unitaire, code_barre, image_produit, date_creation, actif
-                        FROM Produits
+                        FROM produits
                         WHERE upper(nom) LIKE upper(%s)
                     """, (f"%{nom}%",))
                 else:
                     cursor.execute("""
                         SELECT *
-                        FROM Produits order by nom
+                        FROM produits order by nom
                     """)
 
                 produits = cursor.fetchall()
@@ -86,7 +99,7 @@ def modifier_prix_produit():
     try:
         with get_db_cursor() as (cursor, conn):
             # 🔹 Récupérer le prix actuel
-            cursor.execute("SELECT prix_unitaire FROM Produits WHERE id_produit = %s", (id_produit,))
+            cursor.execute("SELECT prix_unitaire FROM produits WHERE id_produit = %s", (id_produit,))
             row = cursor.fetchone()
 
             if not row:
@@ -96,12 +109,12 @@ def modifier_prix_produit():
 
             # 🔹 Mettre à jour le nouveau prix
             cursor.execute("""
-                UPDATE Produits SET prix_unitaire = %s WHERE id_produit = %s
+                UPDATE produits SET prix_unitaire = %s WHERE id_produit = %s
             """, (nouveau_prix, id_produit))
 
-            # 🔹 Insérer dans Historique_Prix
+            # 🔹 Insérer dans historique_prix
             cursor.execute("""
-                INSERT INTO Historique_Prix (id_produit, ancien_prix, nouveau_prix, modifie_par, motif)
+                INSERT INTO historique_prix (id_produit, ancien_prix, nouveau_prix, modifie_par, motif)
                 VALUES (%s, %s, %s, %s, %s)
             """, (id_produit, ancien_prix, nouveau_prix, id_utilisateur, motif))
 

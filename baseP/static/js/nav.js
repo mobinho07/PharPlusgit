@@ -1,5 +1,20 @@
 (function () {
-  const path = location.pathname.split("/").pop();
+  const aliasMap = {
+    pos: "index.html",
+    vente: "index.html",
+    dashboard: "dashboard.html",
+    produits: "products_admin.html",
+    fournisseurs: "suppliers_admin.html",
+    reporting: "reporting.html",
+    rapports: "reporting.html",
+    reapprov: "reapprov.html",
+    reapprovisionnement: "reapprov.html",
+    parametres: "settings.html",
+    settings: "settings.html",
+    utilisateurs: "users_admin.html",
+  };
+  const raw = location.pathname.split("/").pop() || "index.html";
+  const path = aliasMap[raw.toLowerCase()] || raw;
   document.querySelectorAll(".navLink").forEach(a => {
     if (a.getAttribute("href") === path) a.classList.add("active");
   });

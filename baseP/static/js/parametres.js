@@ -1,3 +1,5 @@
+const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
+
 document.addEventListener("DOMContentLoaded", () => {
     loadVersion();
 
@@ -12,11 +14,11 @@ async function loadVersion() {
     const el = document.getElementById("currentVersion");
 
     try {
-        const res = await fetch("http://127.0.0.1:5000/api/system/version");
+        const res = await fetch(`${API_BASE}/api/system/version`);
         const data = await res.json();
 
         el.textContent = data.success
-            ? "Version: " + data.version
+            ? `Version: ${data.version}${data.branch ? ` (${data.branch})` : ""}`
             : "Version inconnue";
 
     } catch (err) {
@@ -37,7 +39,7 @@ async function updateApplication() {
     status.textContent = "";
 
     try {
-        const res = await fetch("http://127.0.0.1:5000/api/system/update", {
+        const res = await fetch(`${API_BASE}/api/system/update`, {
             method: "POST"
         });
 

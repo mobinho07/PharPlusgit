@@ -1,7 +1,10 @@
 flask
 flask-json
-pyodbc
-python-dotenv
 flask-cors
 pymysql
 cryptography
+python-dotenv
+werkzeug
+numpy
+pandas
+scikit-learn

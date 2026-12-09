@@ -15,12 +15,12 @@ def get_stock_movements():
         
         with get_db_cursor() as (cursor,conn):
             query = """
-            SELECT P.nom, SM.type_mouvement, SM.quantite, DATE_FORMAT(SM.date_mouvement, "%%d-%%m-%%Y") as date_mouvement
-            FROM Stock_Mouvements SM
-            JOIN Lot_Stock LS ON SM.id_lot = LS.id_lot
-            JOIN Produits P ON LS.id_produit = P.id_produit
-            WHERE P.id_produit = %s
-            ORDER BY SM.date_mouvement DESC
+            SELECT p.nom, sm.type_mouvement, sm.quantite, DATE_FORMAT(sm.date_mouvement, "%%d-%%m-%%Y") AS date_mouvement
+            FROM stock_mouvements sm
+            JOIN lot_stock ls ON sm.id_lot = ls.id_lot
+            JOIN produits p ON ls.id_produit = p.id_produit
+            WHERE p.id_produit = %s
+            ORDER BY sm.date_mouvement DESC
             """
             cursor.execute(query, (product_id,))
             results = cursor.fetchall()

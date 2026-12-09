@@ -3,7 +3,7 @@
 // =============================
 
 // --- Config ---
-const API_BASE = "http://127.0.0.1:5000";
+const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
 
 const API = {
   catalog: `${API_BASE}/api/master/list`,
@@ -199,10 +199,15 @@ function computeTotalsFromSnapshot(snapshot) {
 function addItemFromCatalogRow(prodRow, qty = 1) {
   if (!prodRow) return;
 
-  // Merge sur id_lot (car vente = id_lot)
+  // Merge sur id_lot (car vente = id_lot) avec contrôle du stock disponible
   const existing = cart.find(l => l.type === "item" && l.id_lot === prodRow.id_lot);
+  const newQty = (existing ? existing.qty : 0) + qty;
+  if (newQty > prodRow.quantite) {
+    alert(`Stock insuffisant pour "${prodRow.name}" (lot #${prodRow.id_lot}, disponible : ${prodRow.quantite}).`);
+    return;
+  }
   if (existing) {
-    existing.qty += qty;
+    existing.qty = newQty;
   } else {
     cart.push({
       lineId: uid(),
@@ -212,6 +217,7 @@ function addItemFromCatalogRow(prodRow, qty = 1) {
       name: prodRow.name,
       code_barre: prodRow.code_barre,
       price: prodRow.price,
+      maxQty: prodRow.quantite,
       qty
     });
   }
@@ -575,9 +581,6 @@ async function loadCatalog() {
     throw new Error(resp?.error || "Catalogue indisponible");
   }
 
-  catalogRows = (resp.data || [])
-    .map(normalizeCatalogRow)
-  //.filter(p => p.id_lot && p.id_produit && p.name && p.price > 0);
   catalogRows = (resp.data || [])
     .map(normalizeCatalogRow)
     .filter(p =>

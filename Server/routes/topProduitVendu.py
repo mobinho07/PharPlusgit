@@ -6,18 +6,23 @@ topProduitVendu_bp = Blueprint('produitVendu', __name__)
 
 @topProduitVendu_bp.route('/list', methods=['POST'])
 def get_products_list():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     try:
-        with get_db_cursor() as (cursor,conn):
+        with get_db_cursor() as (cursor, conn):
             query = """
-            select v.id_vente, date_format(v.date_vente, '%%d-%%m-%%Y') date_vente, u.id_utilisateur, u.nom vendeur, v.montant_total
-            from ventes v, utilisateurs u
-            where v.id_utilisateur=u.id_utilisateur and CAST(v.date_vente AS DATE) BETWEEN %s AND %s
-            ORDER BY 
-                2 ASC
-            limit %s"""
-            
-            cursor.execute(query, (data.get('date_debut'), data.get('date_fin'), data.get('limit')))
+            SELECT v.id_vente,
+                   DATE_FORMAT(v.date_vente, '%%d-%%m-%%Y') AS date_vente,
+                   u.id_utilisateur,
+                   u.nom AS vendeur,
+                   v.montant_total
+            FROM ventes v
+            JOIN utilisateurs u ON v.id_utilisateur = u.id_utilisateur
+            WHERE v.annule = '0'
+              AND CAST(v.date_vente AS DATE) BETWEEN %s AND %s
+            ORDER BY v.date_vente ASC
+            LIMIT %s"""
+
+            cursor.execute(query, (data.get('date_debut'), data.get('date_fin'), int(data.get('limit') or 100)))
             results = cursor.fetchall()
             return jsonify({'success': True, 'data': results})
     except Exception as e:
@@ -25,60 +30,49 @@ def get_products_list():
 
 @topProduitVendu_bp.route('/resultat', methods=['POST'])
 def get_products_in_stock():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     try:
-        with get_db_cursor() as (cursor,conn):
-            if (data["lite"]=="Y"):
+        with get_db_cursor() as (cursor, conn):
+            if data.get("lite") == "Y":
                 query = """
-                SELECT 
-                    P.nom AS 'Nom_produit', 
-                    SUM(LV.quantite * LV.prix_unitaire) AS Montant_vendu,
-                    SUM(LV.quantite) AS Quantite_vendue,
-                    (SELECT COALESCE(SUM(LS.quantite), 0) 
-                    FROM Lot_Stock LS 
-                    WHERE LS.id_produit = P.id_produit) AS Quantite_stock, date_format(V.date_vente, "%%d-%%m-%%Y") AS date_vente
-                FROM 
-                    Produits P
-                JOIN 
-                    Lot_Stock LS ON P.id_produit = LS.id_produit
-                JOIN 
-                    Lignes_vente LV ON LS.id_lot = LV.id_lot
-                JOIN 
-                    Ventes V ON LV.id_vente = V.id_vente
-                WHERE 
-                    CAST(V.date_vente AS DATE) BETWEEN %s AND %s
-                GROUP BY 
-                    P.nom, P.id_produit, date_vente
-                ORDER BY 
-                    SUM(LV.quantite * LV.prix_unitaire) DESC
+                SELECT
+                    p.nom AS Nom_produit,
+                    SUM(lv.quantite * lv.prix_unitaire) AS Montant_vendu,
+                    SUM(lv.quantite) AS Quantite_vendue,
+                    (SELECT COALESCE(SUM(ls2.quantite), 0)
+                     FROM lot_stock ls2
+                     WHERE ls2.id_produit = p.id_produit) AS Quantite_stock,
+                    DATE_FORMAT(v.date_vente, "%%d-%%m-%%Y") AS date_vente
+                FROM produits p
+                JOIN lot_stock ls ON p.id_produit = ls.id_produit
+                JOIN lignes_vente lv ON ls.id_lot = lv.id_lot
+                JOIN ventes v ON lv.id_vente = v.id_vente
+                WHERE v.annule = '0'
+                  AND CAST(v.date_vente AS DATE) BETWEEN %s AND %s
+                GROUP BY p.nom, p.id_produit, DATE_FORMAT(v.date_vente, "%%d-%%m-%%Y")
+                ORDER BY SUM(lv.quantite * lv.prix_unitaire) DESC
                 LIMIT %s"""
             else:
                 query = """
-                SELECT 
-                    P.nom AS 'Nom_produit',
-                    SUM(LV.quantite * LV.prix_unitaire) AS Montant_vendu,
-                    SUM(LV.quantite) AS Quantite_vendue,
-                    (SELECT COALESCE(SUM(LS.quantite), 0) 
-                    FROM Lot_Stock LS 
-                    WHERE LS.id_produit = P.id_produit) AS Quantite_stock
-                FROM 
-                    Produits P
-                JOIN 
-                    Lot_Stock LS ON P.id_produit = LS.id_produit
-                JOIN 
-                    Lignes_vente LV ON LS.id_lot = LV.id_lot
-                JOIN 
-                    Ventes V ON LV.id_vente = V.id_vente
-                WHERE 
-                    CAST(V.date_vente AS DATE) BETWEEN %s AND %s
-                GROUP BY 
-                    P.nom, P.id_produit
-                ORDER BY 
-                    SUM(LV.quantite * LV.prix_unitaire) DESC
+                SELECT
+                    p.nom AS Nom_produit,
+                    SUM(lv.quantite * lv.prix_unitaire) AS Montant_vendu,
+                    SUM(lv.quantite) AS Quantite_vendue,
+                    (SELECT COALESCE(SUM(ls2.quantite), 0)
+                     FROM lot_stock ls2
+                     WHERE ls2.id_produit = p.id_produit) AS Quantite_stock
+                FROM produits p
+                JOIN lot_stock ls ON p.id_produit = ls.id_produit
+                JOIN lignes_vente lv ON ls.id_lot = lv.id_lot
+                JOIN ventes v ON lv.id_vente = v.id_vente
+                WHERE v.annule = '0'
+                  AND CAST(v.date_vente AS DATE) BETWEEN %s AND %s
+                GROUP BY p.nom, p.id_produit
+                ORDER BY SUM(lv.quantite * lv.prix_unitaire) DESC
                 LIMIT %s"""
-            cursor.execute(query,(data.get('date_debut'),data.get('date_fin'), data.get('limit'))) 
-            results = cursor.fetchall() 
-            
+            cursor.execute(query, (data.get('date_debut'), data.get('date_fin'), int(data.get('limit') or 100)))
+            results = cursor.fetchall()
+
             return jsonify({'success': True, 'data': results})
     
     except Exception as e:

@@ -1,4 +1,4 @@
-const API_BASE = "http://127.0.0.1:5000";
+const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
 const API_URL = `${API_BASE}/api/reapprov/suggestions`;
 
 const $ = (id) => document.getElementById(id);
@@ -45,7 +45,7 @@ async function loadSuggestions() {
 
     tbody.innerHTML = rows.map(r => `
       <tr>
-        <td>${esc(r.produit)}</td>
+        <td>${esc(r.produit)}${Number(r.stock_expire || 0) > 0 ? ` <small class="muted">(${r.stock_expire} expiré(s))</small>` : ""}</td>
         <td class="right">${r.stock_actuel}</td>
         <td class="right">${r.quantite_vendue_30j}</td>
         <td class="right">${r.conso_jour}</td>

@@ -2,7 +2,7 @@
 // PharmaPlus - Fournisseurs Admin
 // =============================
 
-const API_BASE = "http://127.0.0.1:5000";
+const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
 const API = {
   list: `${API_BASE}/api/fournisseurs/list`,
   search: `${API_BASE}/api/fournisseurs/search`,

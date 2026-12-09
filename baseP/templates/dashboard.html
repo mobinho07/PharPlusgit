@@ -3,29 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="stylesheet" href="../static/css/app.css" />
+    <link rel="stylesheet" href="/static/css/app.css" />
     <title>PharmaPlus • Tableau de bord</title>
-    <!-- Chart.js -->
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
-
-    <!-- Plugin DataLabels -->
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
-
-    <!-- Chart.js (simple + fiable) -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Chart.js local (vendor) -->
+    <script src="/static/vendor/chartjs/chart.umd.min.js"></script>
+    <script src="/static/vendor/chartjs-datalabels/chartjs-plugin-datalabels.min.js"></script>
 
     <!-- IMPORTANT: pas de script inline (évite CSP/extension errors) -->
-    <script src="../static/js/api_logger.js" defer></script>
-    <script src="../static/js/dashboard.js" defer></script>
-    <script src="../static/js/nav.js" defer></script>
+    <script src="/static/js/api_logger.js" defer></script>
+    <script src="/static/js/dashboard.js" defer></script>
+    <script src="/static/js/nav.js" defer></script>
   </head>
 
   <body>
     <div class="app">
       <header>
         <div id="logo">
-          <img src="../static/img/mobisoft1.png" alt="" />
+          <img src="/static/img/mobisoft1.png" alt="" />
         </div>
         <nav class="nav">
           <a class="navLink expand-right" href="index.html" aria-label="Vente">
@@ -279,6 +273,6 @@
         <span class="muted">API: <code>/api/dashboard/query</code></span>
       </footer>
     </div>
-    <!-- script src="../static/auth_guard.js"></script -->
+    <!-- script src="/static/js/auth_guard.js"></script -->
   </body>
 </html>

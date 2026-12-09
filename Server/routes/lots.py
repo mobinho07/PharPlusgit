@@ -37,7 +37,7 @@ def lot_for_sale():
     if not product_id:
         return jsonify({"success": False, "error": "product_id requis"}), 400
 
-    # FEFO : expire le plus tôt (NULL en dernier), quantité>0
+    # FEFO : expire le plus tôt (NULL en dernier), non expiré, produit actif, quantité > 0
     try:
         with get_db_cursor() as (cursor, conn):
             cursor.execute("""
@@ -45,7 +45,10 @@ def lot_for_sale():
                        ls.prix_achat, ls.fournisseur, p.nom, p.prix_unitaire
                 FROM lot_stock ls
                 JOIN produits p ON p.id_produit = ls.id_produit
-                WHERE ls.id_produit=%s AND ls.quantite > 0
+                WHERE ls.id_produit = %s
+                  AND p.actif = 1
+                  AND ls.quantite > 0
+                  AND (ls.date_expiration IS NULL OR ls.date_expiration > CURDATE())
                 ORDER BY (ls.date_expiration IS NULL), ls.date_expiration ASC, ls.id_lot ASC
                 LIMIT 1
             """, (int(product_id),))
@@ -64,6 +67,17 @@ def create_lot():
     for k in required:
         if data.get(k) in (None, "", 0):
             return jsonify({"success": False, "error": f"{k} requis"}), 400
+
+    try:
+        quantite = int(data["quantite"])
+        prix_achat = float(data["prix_achat"])
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "quantite et prix_achat doivent être numériques"}), 400
+
+    if quantite <= 0:
+        return jsonify({"success": False, "error": "quantite doit être strictement positive"}), 400
+    if prix_achat < 0:
+        return jsonify({"success": False, "error": "prix_achat ne peut pas être négatif"}), 400
 
     try:
         with get_db_cursor() as (cursor, conn):
@@ -101,13 +115,23 @@ def update_lot(lot_id: int):
             return jsonify({"success": False, "error": f"{k} requis"}), 400
 
     try:
+        new_qty = int(data["quantite"])
+        prix_achat = float(data["prix_achat"])
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "quantite et prix_achat doivent être numériques"}), 400
+
+    if new_qty < 0:
+        return jsonify({"success": False, "error": "quantite ne peut pas être négative"}), 400
+    if prix_achat < 0:
+        return jsonify({"success": False, "error": "prix_achat ne peut pas être négatif"}), 400
+
+    try:
         with get_db_cursor() as (cursor, conn):
-            cursor.execute("SELECT quantite FROM lot_stock WHERE id_lot=%s", (lot_id,))
+            cursor.execute("SELECT quantite FROM lot_stock WHERE id_lot=%s FOR UPDATE", (lot_id,))
             row = cursor.fetchone()
             if not row:
                 return jsonify({"success": False, "error": "Lot introuvable"}), 404
             old_qty = int(row["quantite"] or 0)
-            new_qty = int(data["quantite"])
             delta = new_qty - old_qty
 
             cursor.execute("""

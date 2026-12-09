@@ -1,4 +1,4 @@
-const API_BASE = "http://127.0.0.1:5000";
+const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
 const API = {
   list: `${API_BASE}/api/users/list`,
   create: `${API_BASE}/api/users/create`,
@@ -100,7 +100,7 @@ $("btnSearch").addEventListener("click", load);
 $("btnNew").addEventListener("click", () => {
   $("m_nom").value = "";
   $("m_username").value = "";
-  $("m_role").value = "caissier";
+  $("m_role").value = "Vendeur";
   $("m_password").value = "";
   openModal();
 });

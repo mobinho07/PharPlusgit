@@ -2,7 +2,7 @@
 // PharmaPlus - Reporting
 // =============================
 
-const API_BASE = "http://127.0.0.1:5000";
+const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
 const API = { query: `${API_BASE}/api/reporting/query` };
 
 const $ = (id) => document.getElementById(id);

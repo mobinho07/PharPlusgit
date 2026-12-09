@@ -1,5 +1,6 @@
 (() => {
-  const LOG_ENDPOINT = "http://127.0.0.1:5000/api/logs";
+  const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:5000" : "";
+  const LOG_ENDPOINT = `${API_BASE}/api/logs`;
   const originalFetch = window.fetch.bind(window);
   const FLUSH_INTERVAL_MS = 15000; // envoi groupé toutes les 15s
 
