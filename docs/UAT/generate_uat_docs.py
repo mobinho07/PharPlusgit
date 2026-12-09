@@ -36,11 +36,12 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+VERSION = "2.1.0"
 UAT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(UAT_DIR, "..", ".."))
-MD_PATH = os.path.join(UAT_DIR, "UAT_Rapport_Documentation_PharmaPlus_v2.0.2.md")
-DOCX_PATH = os.path.join(UAT_DIR, "UAT_Rapport_Documentation_PharmaPlus_v2.0.2.docx")
-PDF_PATH = os.path.join(UAT_DIR, "UAT_Rapport_Documentation_PharmaPlus_v2.0.2.pdf")
+MD_PATH = os.path.join(UAT_DIR, f"UAT_Rapport_Documentation_PharmaPlus_v{VERSION}.md")
+DOCX_PATH = os.path.join(UAT_DIR, f"UAT_Rapport_Documentation_PharmaPlus_v{VERSION}.docx")
+PDF_PATH = os.path.join(UAT_DIR, f"UAT_Rapport_Documentation_PharmaPlus_v{VERSION}.pdf")
 LOGO_PATH = os.path.join(REPO_ROOT, "baseP", "static", "img", "mobisoft1.png")
 
 NAVY_HEX = "1B365D"
@@ -243,7 +244,7 @@ def build_docx(blocks):
         # En-tête (pages 2+)
         hp = section.header.paragraphs[0]
         hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        hr = hp.add_run("PharmaPlus v2.0.2 — Rapport UAT & Documentation Complète de la Solution")
+        hr = hp.add_run(f"PharmaPlus v{VERSION} Multi-Pharmacie — Rapport UAT & Documentation Complète")
         hr.font.name = "Segoe UI"
         hr.font.size = Pt(8.5)
         hr.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
@@ -280,7 +281,7 @@ def build_docx(blocks):
     p_title = doc.add_paragraph()
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_title.paragraph_format.space_before = Pt(8)
-    rt = p_title.add_run("PharmaPlus — Solution de Gestion Pharmaceutique")
+    rt = p_title.add_run("PharmaPlus — Plateforme Multi-Pharmacies")
     rt.font.name = "Segoe UI"
     rt.font.size = Pt(24)
     rt.font.bold = True
@@ -291,8 +292,8 @@ def build_docx(blocks):
     p_sub.paragraph_format.space_before = Pt(6)
     p_sub.paragraph_format.space_after = Pt(20)
     rs = p_sub.add_run(
-        "Version 2.0.2 (Tag Git 2.0.2 · Branche main)\n"
-        "Architecture · Technologies · Base de données · Sécurité P0 · Parcours illustré (16 captures)"
+        f"Version {VERSION} (Tag Git {VERSION} · Commit cb93d68 · Branche main)\n"
+        "Architecture Multi-Tenant · Master DB & DatabaseRouter · RBAC 3 Rôles · Parcours illustré (22 captures)"
     )
     rs.font.name = "Segoe UI"
     rs.font.size = Pt(11.5)
@@ -306,7 +307,7 @@ def build_docx(blocks):
     _set_cell_margins(sc, top=140, bottom=140, left=200, right=200)
     sp = sc.paragraphs[0]
     sp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    sr = sp.add_run("STATUT DE RECETTE : VALIDÉ — 25 / 25 TESTS PASS · 16 / 16 CAPTURES INTÉGRÉES · SÉCURITÉ P0 ACTIVE")
+    sr = sp.add_run("STATUT DE RECETTE : VALIDÉ — 35 / 35 TESTS PASS · 22 / 22 CAPTURES · MULTI-PHARMACIE ACTIVE")
     sr.font.name = "Segoe UI"
     sr.font.size = Pt(10.5)
     sr.font.bold = True
@@ -548,7 +549,7 @@ def build_pdf(blocks):
             canvas.rect(0, A4[1] - 2.2 * cm, A4[0], 2.2 * cm, fill=1, stroke=0)
             canvas.setFillColor(colors.white)
             canvas.setFont(f"{ui_font}-Bold", 11)
-            canvas.drawString(1.8 * cm, A4[1] - 1.4 * cm, "PHARMAPLUS  ·  DOCUMENTATION & RECETTE UAT v2.0.2")
+            canvas.drawString(1.8 * cm, A4[1] - 1.4 * cm, f"PHARMAPLUS  ·  DOCUMENTATION & RECETTE UAT v{VERSION} (MULTI-PHARMACIE)")
             canvas.restoreState()
             return
 
@@ -559,8 +560,8 @@ def build_pdf(blocks):
         canvas.line(1.6 * cm, 1.45 * cm, A4[0] - 1.6 * cm, 1.45 * cm)
         canvas.setFont(ui_font, 8)
         canvas.setFillColor(muted)
-        canvas.drawRightString(A4[0] - 1.6 * cm, A4[1] - 1.25 * cm, "PharmaPlus v2.0.2 — Rapport UAT & Documentation Complète")
-        canvas.drawString(1.6 * cm, 1.0 * cm, "Mobisoft Solutions · PharmaPlus (Branche main · Tag 2.0.2)")
+        canvas.drawRightString(A4[0] - 1.6 * cm, A4[1] - 1.25 * cm, f"PharmaPlus v{VERSION} Multi-Pharmacie — Rapport UAT & Documentation")
+        canvas.drawString(1.6 * cm, 1.0 * cm, f"Mobisoft Solutions · PharmaPlus (Branche main · Tag {VERSION})")
         canvas.drawRightString(A4[0] - 1.6 * cm, 1.0 * cm, f"Page {page_num}")
         canvas.restoreState()
 
@@ -571,7 +572,7 @@ def build_pdf(blocks):
         rightMargin=1.6 * cm,
         topMargin=2.0 * cm,
         bottomMargin=2.0 * cm,
-        title="PharmaPlus v2.0.2 - Rapport UAT & Documentation Complète",
+        title=f"PharmaPlus v{VERSION} - Rapport UAT & Documentation Multi-Pharmacie",
         author="PharmaPlus / Antigravity",
     )
     usable_w = A4[0] - 3.2 * cm
@@ -596,15 +597,15 @@ def build_pdf(blocks):
     st_badge = ParagraphStyle("Badge", fontName=f"{ui_font}-Bold", fontSize=10, leading=14, textColor=pass_txt, alignment=TA_CENTER)
 
     story.append(Paragraph("DOCUMENTATION TECHNIQUE, FONCTIONNELLE & RECETTE UTILISATEUR (UAT)", st_kicker))
-    story.append(Paragraph("PharmaPlus<br/>Solution Web de Gestion Pharmaceutique", st_cover_t))
+    story.append(Paragraph("PharmaPlus<br/>Plateforme Web Multi-Pharmacies", st_cover_t))
     story.append(Paragraph(
-        "Version 2.0.2 (Tag Git 2.0.2 · Commit 30aecd7 · Branche main)<br/>"
-        "Architecture · Stack Technologique · Base MySQL · Sécurité P0 · Parcours illustré (16 captures)",
+        f"Version {VERSION} (Tag Git {VERSION} · Commit cb93d68 · Branche main)<br/>"
+        "Architecture Multi-Tenant · Master DB & DatabaseRouter · RBAC 3 Rôles · Parcours illustré (22 captures)",
         st_cover_s,
     ))
 
     badge_tbl = Table(
-        [[Paragraph("STATUT GLOBAL : VALIDÉ — 25 / 25 TESTS PASS · 16 / 16 CAPTURES INTÉGRÉES · SÉCURITÉ P0 ACTIVE", st_badge)]],
+        [[Paragraph("STATUT GLOBAL : VALIDÉ — 35 / 35 TESTS PASS · 22 / 22 CAPTURES · MULTI-PHARMACIE ACTIVE", st_badge)]],
         colWidths=[usable_w],
     )
     badge_tbl.setStyle(TableStyle([
@@ -617,8 +618,8 @@ def build_pdf(blocks):
     story.append(Spacer(1, 1.4 * cm))
     story.append(Paragraph(
         "<b>Date de recette :</b> 9 décembre 2026<br/>"
-        "<b>Environnement :</b> Serveur unifié Flask (http://127.0.0.1:5000) + MySQL 8.0<br/>"
-        "<b>Couverture :</b> 9 modules applicatifs · 24 Blueprints REST · RBAC Admin / Vendeur",
+        "<b>Environnement :</b> Serveur unifié Flask (http://127.0.0.1:5000) + MySQL 8.0 (Master + LEGACY + PHARMA_GOMBE)<br/>"
+        "<b>Couverture :</b> 11 modules applicatifs · 25 Blueprints REST · RBAC SuperAdmin / Admin / Vendeur",
         st_cover_s,
     ))
     story.append(PageBreak())
@@ -677,6 +678,8 @@ def build_pdf(blocks):
                     col_widths = [usable_w * 0.09, usable_w * 0.17, usable_w * 0.31, usable_w * 0.33, usable_w * 0.10]
                 else:
                     col_widths = [usable_w * 0.18, usable_w * 0.12, usable_w * 0.16, usable_w * 0.18, usable_w * 0.36]
+            elif ncols == 6:
+                col_widths = [usable_w * 0.16, usable_w * 0.11, usable_w * 0.13, usable_w * 0.17, usable_w * 0.15, usable_w * 0.28]
             else:
                 col_widths = [usable_w / ncols] * ncols
 
